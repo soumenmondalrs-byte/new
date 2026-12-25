@@ -719,7 +719,6 @@ with tab_main:
         )
         sec_c_scores = [int(r.split(" - ")[0]) for r in sec_c_responses]
 
-        # Structured User Profile ডেটা CSV ফাইলে সংরক্ষণ
         profile_csv_record = {
             "User_ID": clean_uid,
             "Group": group,
@@ -794,7 +793,6 @@ with tab_main:
     clean_uid = up["User_ID"]
     group = up["Group"]
 
-    # CSV ফাইল থেকে সংরক্ষিত User Profile প্যারামিটার লোড করা
     saved_profile = get_saved_user_profile(clean_uid)
     target_complexity = saved_profile.get("Target_Complexity", "Intermediate")
     user_condition = saved_profile.get(
@@ -809,7 +807,6 @@ with tab_main:
         " নিচের নির্ধারিত Search Task-টি সম্পন্ন করুন।"
     )
 
-    # সবার জন্য একটি অভিন্ন (Fixed) Academic Search Task ও Timer
     st.subheader("🎯 PART 5: Assigned Academic Search Task & Timer")
     st.warning(
         f"📌 **{FIXED_TASK_TITLE}**\n\n{FIXED_TASK_PROMPT}\n\n"
@@ -835,7 +832,6 @@ with tab_main:
 
     st.markdown("---")
 
-    # Stage 5 & 7: Search Behaviour & IR System
     st.subheader("5️⃣ & 7️⃣ Information Retrieval Search System")
     query = st.text_input(
         "আপনার অনুসন্ধান বিষয় লিখুন (Search Query):",
@@ -868,7 +864,6 @@ with tab_main:
         results_df = docs_df.copy()
         results_df["Base_Score"] = sim_scores
 
-        # Group B হলে CSV-তে সেভ হওয়া User Profile-এর সব প্যারামিটার মিলিয়ে স্কোরিং হবে
         if group == "Group B (Personalized IR)":
           results_df["Final_Score"] = results_df.apply(
               lambda r: compute_personalized_score(
@@ -1320,3 +1315,264 @@ with tab_main:
         index=None,
         horizontal=True,
         key="sat_d4",
+    )
+    sat_d5 = st.radio(
+        "5. Recommended Documents আমার জন্য উপযোগী ছিল।",
+        likert_opts,
+        index=None,
+        horizontal=True,
+        key="sat_d5",
+    )
+    sat_d6 = st.radio(
+        "6. System-এর Presentation সহজবোধ্য ছিল।",
+        likert_opts,
+        index=None,
+        horizontal=True,
+        key="sat_d6",
+    )
+    sat_d7 = st.radio(
+        "7. আমি ভবিষ্যতে এই System ব্যবহার করতে চাই।",
+        likert_opts,
+        index=None,
+        horizontal=True,
+        key="sat_d7",
+    )
+
+    sat_d_list = [sat_d1, sat_d2, sat_d3, sat_d4, sat_d5, sat_d6, sat_d7]
+    if all(sat_d_list):
+      sat_d_scores = [int(s.split(" - ")[0]) for s in sat_d_list]
+      sat_mean_score = round(sum(sat_d_scores) / 7, 2)
+    else:
+      sat_d_scores = [0, 0, 0, 0, 0, 0, 0]
+      sat_mean_score = 0.0
+
+    interview_opinion = st.text_area(
+        "Qualitative Interview / User Opinion: সিস্টেমটি ব্যবহারের অভিজ্ঞতা ও"
+        " পরামর্শ লিখুন:",
+        key="int_opinion",
+    )
+
+    b1, b2 = st.columns([1, 2])
+    with b1:
+      if st.button("⬅️ Back to Step 2 (Search)", key="btn_back_step2"):
+        st.session_state.current_step = 2
+        st.rerun()
+
+    with b2:
+      if st.button(
+          "✅ Final Submit & Save All Research Data",
+          type="primary",
+          key="btn_final_submit",
+      ):
+        if not all(u_mcq_list) or not all(sat_d_list):
+          st.error(
+              "❌ অনুগ্রহ করে Understanding MCQ-এর ৫টি প্রশ্ন এবং Section"
+              " D-এর ৭টি Satisfaction প্রশ্ন পূরণ করুন।"
+          )
+        else:
+          now_submit = datetime.now()
+          base_start = (
+              st.session_state.task_start_time
+              if st.session_state.task_start_time
+              else st.session_state.session_start
+          )
+          total_time_min = round((time.time() - base_start) / 60, 2)
+          query_rev_final = (
+              "Yes" if len(st.session_state.queries_executed) > 1 else "No"
+          )
+
+          master_record = {
+              **up,
+              "Part5_Assigned_Task": FIXED_TASK_TITLE,
+              "5_Search_Queries_List": " | ".join(
+                  st.session_state.queries_executed
+              ),
+              "5_Total_Queries": len(st.session_state.queries_executed),
+              "5_Search_Date": now_submit.strftime("%d/%m/%Y"),
+              "5_Search_Time": now_submit.strftime("%I:%M %p"),
+              "5_Number_of_Results": st.session_state.last_num_results,
+              "5_Selected_Document": st.session_state.selected_doc,
+              "5_Time_Spent_Min": total_time_min,
+              "5_Query_Revision": query_rev_final,
+              "5_Clicked_Documents_List": ",".join(
+                  st.session_state.clicked_docs
+              ),
+              "5_Clicked_Documents_Count": len(st.session_state.clicked_docs),
+              "6_IR_Features_Score": ir_feature_score,
+              "Part6_13_Understanding_MCQ_Score_5": u_mcq_score,
+              "Part6_13_Short_Ans_6": u_sa1,
+              "Part6_13_Short_Ans_7": u_sa2,
+              "Part6_13_Short_Ans_8": u_sa3,
+              "Part6_13_Short_Ans_9": u_sa4,
+              "Part6_13_Summary_Writing_10": u_summary_task,
+              "Part6_13_Subjective_Score_15": u_subjective_score or 0.0,
+              "Part6_13_Total_Understanding_20": total_understanding_20,
+              "Part6_13_Understanding_Pct": understanding_pct,
+              "Part6_14_Imm_Ret_Q1": imm_q1,
+              "Part6_14_Imm_Ret_Q2": imm_q2,
+              "Part6_14_Imm_Ret_Q3": imm_q3,
+              "Part6_14_Immediate_Retention_Pct": imm_retention_pct or 0.0,
+              "Part6_15_Application_Response": application_ans,
+              "Part6_15_Rubric_Conceptual_5": rub_conceptual or 0.0,
+              "Part6_15_Rubric_Practical_5": rub_practical or 0.0,
+              "Part6_15_Rubric_ProblemSolving_5": rub_problem or 0.0,
+              "Part6_15_Rubric_Logical_5": rub_logical or 0.0,
+              "Part6_15_Application_Total_20": app_total_20,
+              "Part6_15_Application_Score_Pct": app_score_pct,
+              "Part6_16_Sat_D1_NeedsMatch": sat_d_scores[0],
+              "Part6_16_Sat_D2_RelevantInfo": sat_d_scores[1],
+              "Part6_16_Sat_D3_EasyUnderstand": sat_d_scores[2],
+              "Part6_16_Sat_D4_LessTime": sat_d_scores[3],
+              "Part6_16_Sat_D5_UsefulRecs": sat_d_scores[4],
+              "Part6_16_Sat_D6_ClearPresentation": sat_d_scores[5],
+              "Part6_16_Sat_D7_FutureUse": sat_d_scores[6],
+              "Part6_16_Satisfaction_Mean_5": sat_mean_score,
+              "Qualitative_Interview_Opinion": interview_opinion,
+              "Completed_Timestamp": now_submit.strftime("%Y-%m-%d %H:%M:%S"),
+          }
+          append_to_csv(MASTER_FILE, master_record)
+          st.balloons()
+          st.success(
+              f"🎉 অভিনন্দন! {clean_uid}-এর সম্পূর্ণ গবেষণা ডেটা সফলভাবে"
+              f" '{MASTER_FILE}' ফাইলে সংরক্ষিত হয়েছে!"
+          )
+
+          if st.button("🔄 Start New Participant Session", key="btn_reset_all"):
+            for key in list(st.session_state.keys()):
+              del st.session_state[key]
+            st.rerun()
+
+# ==============================================================================
+# TAB 2: PART 6 (১৪) - DELAYED RETENTION TEST & RETENTION RATE (%) CALCULATOR
+# ==============================================================================
+with tab_retention:
+  st.subheader("1️⃣4️⃣ Delayed Retention Measurement (৭ দিন পর পূরণীয়)")
+  ret_user_id = st.text_input(
+      "Participant User ID (যেমন: U01, USER2)",
+      placeholder="U01",
+      key="ret_user_id",
+  )
+  days_gap = st.number_input(
+      "মূল পরীক্ষার পর কত দিন অতিবাহিত হয়েছে?", 1, 30, 7, key="ret_days"
+  )
+
+  del_q1 = st.text_area(
+      "1. গ্রন্থাগারের দৈনন্দিন পরিষেবা উন্নত করতে কৃত্রিম বুদ্ধিমত্তা (AI)"
+      " কীভাবে দুটি প্রধান ক্ষেত্রে সহায়তা করে?",
+      key="del_q1",
+      height=75,
+  )
+  del_q2 = st.text_area(
+      "2. ব্যবহারকারীর পূর্ববর্তী অনুসন্ধান ও আগ্রহ বিশ্লেষণ করে AI-ভিত্তিক"
+      " সুপারিশ ব্যবস্থা (Recommendation System) কীভাবে সঠিক ডকুমেন্ট নির্বাচন"
+      " করে?",
+      key="del_q2",
+      height=75,
+  )
+  del_q3 = st.text_area(
+      "3. অনলাইন বা ডিজিটাল রেফারেন্স ডেস্ক পরিচালনায় AI প্রযুক্তির কার্যকরী"
+      " ভূমিকা উদাহরণসহ লিখুন:",
+      key="del_q3",
+      height=75,
+  )
+
+  auto_imm_score = None
+  if ret_user_id:
+    df_m_check = safe_read_csv(MASTER_FILE)
+    if not df_m_check.empty and "User_ID" in df_m_check.columns:
+      matched_user = df_m_check[
+          df_m_check["User_ID"].astype(str).str.upper()
+          == ret_user_id.strip().upper()
+      ]
+      if (
+          not matched_user.empty
+          and "Part6_14_Immediate_Retention_Pct" in matched_user.columns
+      ):
+        auto_imm_score = float(
+            matched_user.iloc[-1]["Part6_14_Immediate_Retention_Pct"]
+        )
+        st.info(
+            f"🔍 Master Dataset থেকে **{ret_user_id.strip().upper()}**-এর"
+            f" Immediate Retention Score পাওয়া গেছে: **`{auto_imm_score}%`**"
+        )
+
+  imm_score_input = st.number_input(
+      "Immediate Retention Score (%)",
+      min_value=0.0,
+      max_value=100.0,
+      value=auto_imm_score if auto_imm_score is not None else None,
+      placeholder="যেমন: 85.0",
+      key="ret_imm_input",
+  )
+
+  delayed_score_pct = st.number_input(
+      "Delayed Retention Score (% হিসেবে, যেমন: 65)",
+      min_value=0.0,
+      max_value=100.0,
+      value=None,
+      placeholder="0 - 100%",
+      key="ret_del_score",
+  )
+
+  if (
+      imm_score_input is not None
+      and imm_score_input > 0
+      and delayed_score_pct is not None
+  ):
+    retention_rate_pct = round((delayed_score_pct / imm_score_input) * 100, 2)
+    st.success(
+        f"📐 **Calculated Operational Retention Rate:** ({delayed_score_pct} ÷"
+        f" {imm_score_input}) × 100 = **`{retention_rate_pct}%`**"
+    )
+  else:
+    retention_rate_pct = 0.0
+
+  if st.button("💾 Save Delayed Retention & Rate Data", key="btn_save_retention"):
+    if (
+        not ret_user_id
+        or imm_score_input is None
+        or delayed_score_pct is None
+    ):
+      st.error(
+          "⚠️ অনুগ্রহ করে User ID, Immediate Score এবং Delayed Score পূরণ করুন।"
+      )
+    else:
+      append_to_csv(
+          RETENTION_FILE,
+          {
+              "User_ID": ret_user_id.strip().upper(),
+              "Days_After_Test": days_gap,
+              "Delayed_Q1_Response": del_q1,
+              "Delayed_Q2_Response": del_q2,
+              "Delayed_Q3_Response": del_q3,
+              "Immediate_Retention_Pct": imm_score_input,
+              "Delayed_Retention_Pct": delayed_score_pct,
+              "Operational_Retention_Rate_Pct": retention_rate_pct,
+              "Timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+          },
+      )
+      st.success(
+          f"✅ {ret_user_id.strip().upper()}-এর Delayed Retention ডেটা এবং"
+          f" Retention Rate ({retention_rate_pct}%) '{RETENTION_FILE}'-এ"
+          " সংরক্ষিত হয়েছে!"
+      )
+
+# ==============================================================================
+# TAB 3: RESEARCHER DASHBOARD & EXPORT
+# ==============================================================================
+with tab_admin:
+  st.subheader("📥 Download Collected Research CSV Files")
+
+  for label, fname in [
+      ("Master Dataset (Complete Step 1–3 Data)", MASTER_FILE),
+      ("PART 3: Structured User Profiles (U01, USER2...)", USER_PROFILE_FILE),
+      ("Stage 5: Search Behaviour Logs (Method A)", SEARCH_LOG_FILE),
+      ("PART 6 (14): Delayed Retention & Rate Data", RETENTION_FILE),
+  ]:
+    df_temp = safe_read_csv(fname)
+    if not df_temp.empty:
+      st.write(f"**{label}** — মোট রেকর্ড: {len(df_temp)}")
+      st.dataframe(df_temp.tail(5), use_container_width=True)
+      st.download_button(
+          label=f"⬇️ Download {fname}",
+          data=df_temp.to
