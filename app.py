@@ -145,7 +145,7 @@ with tab_main:
 
   with col_left:
     # ------------------------------------------
-    # Stage 1: Questionnaire – Section A: User Background (কোনোটিই অটো-সিলেক্ট থাকবে না)
+    # Stage 1: Questionnaire – Section A: User Background
     # ------------------------------------------
     st.subheader("1️⃣ Questionnaire – Section A: User Background")
     user_id = st.text_input(
@@ -250,7 +250,6 @@ with tab_main:
         index=None,
     )
 
-    # Self-Assessment Score গণনা (১-৫ স্কেল)
     sa_responses = [sa_1, sa_2, sa_3, sa_4, sa_5]
     if all(sa_responses):
       sa_scores = [int(r.split(" - ")[0]) for r in sa_responses]
@@ -293,7 +292,6 @@ with tab_main:
         index=None,
     )
 
-    # Objective Knowledge Score ও User Model Level নির্ধারণ
     obj_answers = [q1, q2, q3]
     if all(obj_answers):
       k_score = sum([
@@ -326,21 +324,73 @@ with tab_main:
     st.markdown("---")
 
     # ------------------------------------------
-    # Stage 3: Information Needs
+    # Stage 3: Information Need Collection (Questionnaire – Section B)
     # ------------------------------------------
-    st.subheader("3️⃣ Information Needs")
-    info_need = st.selectbox(
-        "Primary Search Purpose",
-        ["Learning Need", "Research Need", "Professional Need"],
+    st.subheader("3️⃣ Information Need Collection (Questionnaire – Section B)")
+
+    need_category = st.selectbox(
+        "Primary Information Need Category",
+        [
+            "Learning Need (নতুন বিষয় শেখা)",
+            "Research Need (গভীর গবেষণার তথ্য)",
+            "Professional Need (বাস্তব কাজে প্রয়োগ)",
+        ],
+        index=None,
+        placeholder="Select Primary Need Category...",
+    )
+
+    need_q1_purpose = st.selectbox(
+        "1. আপনি সাধারণত কী উদ্দেশ্যে তথ্য অনুসন্ধান করেন?",
+        [
+            "Academic Learning",
+            "Research Work",
+            "Competitive Examination",
+            "Professional Development",
+            "General Knowledge",
+        ],
         index=None,
         placeholder="Select Search Purpose...",
     )
-    detail_level = st.selectbox(
-        "Required Information Depth",
-        ["Short Summary", "Moderate Explanation", "Full Research Details"],
+
+    need_q2_type = st.selectbox(
+        "2. আপনি কোন ধরনের তথ্য বেশি খোঁজেন?",
+        [
+            "Basic Information",
+            "Detailed Explanation",
+            "Research Articles",
+            "Case Studies",
+            "Practical Guidelines",
+        ],
         index=None,
-        placeholder="Select Required Depth...",
+        placeholder="Select Information Type...",
     )
+
+    need_q3_depth = st.selectbox(
+        "3. আপনি সাধারণত কতটা বিস্তারিত তথ্য চান?",
+        [
+            "Very Short",
+            "Short Explanation",
+            "Moderate Detail",
+            "Detailed Information",
+        ],
+        index=None,
+        placeholder="Select Information Depth...",
+    )
+
+    need_q4_problem = st.selectbox(
+        "4. আপনার Information Search-এর প্রধান সমস্যা কী?",
+        [
+            "Relevant Information খুঁজে পাওয়া কঠিন।",
+            "অতিরিক্ত Search Results।",
+            "কঠিন ভাষা।",
+            "Information বুঝতে অসুবিধা।",
+            "Reliable Source নির্বাচন করতে অসুবিধা।",
+        ],
+        index=None,
+        placeholder="Select Main Search Problem...",
+    )
+
+    st.markdown("---")
 
     # ------------------------------------------
     # Stage 4: User Preferences (Likert Scale 1-5)
@@ -471,7 +521,7 @@ with tab_main:
 
     st.markdown("---")
 
-    # Stage 6: Existing IR Features Checklist (ডিফল্ট আনচেকড রাখা হয়েছে)
+    # Stage 6: Existing IR Features Checklist
     st.subheader("6️⃣ Existing IR Features Evaluation (Checklist)")
     c1, c2 = st.columns(2)
     with c1:
@@ -543,8 +593,11 @@ with tab_main:
           dig_lib_usage,
           all(sa_responses),
           all(obj_answers),
-          info_need,
-          detail_level,
+          need_category,
+          need_q1_purpose,
+          need_q2_type,
+          need_q3_depth,
+          need_q4_problem,
           pref_simple,
           pref_summary,
           pref_visual,
@@ -553,8 +606,9 @@ with tab_main:
 
       if not all(required_fields):
         st.error(
-            "❌ সবকটি বাধ্যতামূলক প্রশ্ন (Section A, Stage 2, 3, 4 এবং 11)"
-            " সিলেক্ট করা হয়নি। অনুগ্রহ করে সব অপশন ক্লিক করে পূরণ করুন।"
+            "❌ সবকটি বাধ্যতামূলক প্রশ্ন (Section A, Stage 2, Section B, Stage"
+            " 4 এবং 11) সিলেক্ট করা হয়নি। অনুগ্রহ করে সব অপশন ক্লিক করে পূরণ"
+            " করুন।"
         )
       else:
         total_time_min = round(
@@ -579,8 +633,11 @@ with tab_main:
             "2_Self_Assessment_Pct": sa_pct,
             "2_Objective_Knowledge_Pct": knowledge_pct,
             "2_User_Model_Level": user_model_level,
-            "3_Information_Need": info_need,
-            "3_Required_Depth": detail_level,
+            "3_Primary_Need_Category": need_category.split(" (")[0],
+            "3_Q1_Search_Purpose": need_q1_purpose,
+            "3_Q2_Preferred_Info_Type": need_q2_type,
+            "3_Q3_Required_Depth": need_q3_depth,
+            "3_Q4_Main_Search_Problem": need_q4_problem,
             "4_Pref_Simple": int(pref_simple.split(" - ")[0]),
             "4_Pref_Summary": int(pref_summary.split(" - ")[0]),
             "4_Pref_Visual": int(pref_visual.split(" - ")[0]),
