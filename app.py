@@ -149,13 +149,16 @@ with tab_main:
     # ------------------------------------------
     st.subheader("1️⃣ Questionnaire – Section A: User Background")
     user_id = st.text_input(
-        "Participant User ID (যেমন: U01)", placeholder="Enter User ID..."
+        "Participant User ID (যেমন: U01)",
+        placeholder="Enter User ID...",
+        key="main_user_id",
     )
     group = st.selectbox(
         "Assigned Experiment Group",
         ["Group A (Traditional IR)", "Group B (Personalized IR)"],
         index=None,
         placeholder="Select Group...",
+        key="main_group",
     )
 
     edu_level = st.selectbox(
@@ -163,42 +166,49 @@ with tab_main:
         ["UG", "PG", "Research Scholar", "Professional"],
         index=None,
         placeholder="Select Educational Qualification...",
+        key="sec_a_edu",
     )
     subject = st.selectbox(
         "2. Subject Specialization",
         ["Science", "Arts", "Commerce", "Social Science"],
         index=None,
         placeholder="Select Subject Specialization...",
+        key="sec_a_sub",
     )
     age_group = st.selectbox(
         "3. Age Group",
         ["18–25", "26–35", "36–45", "Above 45"],
         index=None,
         placeholder="Select Age Group...",
+        key="sec_a_age",
     )
     internet_usage = st.radio(
         "4. Internet Usage",
         ["Daily", "Weekly", "Occasionally"],
         index=None,
         horizontal=True,
+        key="sec_a_net",
     )
     ir_exp = st.radio(
         "5. Search Engine Experience",
         ["Beginner", "Intermediate", "Advanced"],
         index=None,
         horizontal=True,
+        key="sec_a_exp",
     )
     acad_db_usage = st.radio(
         "6. Academic Database Usage",
         ["Never", "Occasionally", "Frequently"],
         index=None,
         horizontal=True,
+        key="sec_a_db",
     )
     dig_lib_usage = st.radio(
         "7. Digital Library Usage",
         ["Yes", "No"],
         index=None,
         horizontal=True,
+        key="sec_a_lib",
     )
 
     st.markdown("---")
@@ -228,26 +238,31 @@ with tab_main:
         "1. আপনি Artificial Intelligence সম্পর্কে কতটা জানেন?",
         scale_options,
         index=None,
+        key="sa_q1",
     )
     sa_2 = st.radio(
         "2. Library Services-এ AI-এর ব্যবহার সম্পর্কে আপনার ধারণা কী?",
         scale_options,
         index=None,
+        key="sa_q2",
     )
     sa_3 = st.radio(
         "3. AI-based Information Retrieval System ব্যবহার করেছেন কি?",
         scale_options,
         index=None,
+        key="sa_q3",
     )
     sa_4 = st.radio(
         "4. AI Recommendation System সম্পর্কে জানেন কি?",
         scale_options,
         index=None,
+        key="sa_q4",
     )
     sa_5 = st.radio(
         "5. AI এবং Machine Learning-এর মধ্যে পার্থক্য বুঝতে পারেন কি?",
         scale_options,
         index=None,
+        key="sa_q5",
     )
 
     sa_responses = [sa_1, sa_2, sa_3, sa_4, sa_5]
@@ -270,6 +285,7 @@ with tab_main:
             "File Management",
         ],
         index=None,
+        key="obj_q1",
     )
     q2 = st.radio(
         "Q2. Information Retrieval System-এর প্রধান কাজ কী?",
@@ -280,6 +296,7 @@ with tab_main:
             "Data Entry",
         ],
         index=None,
+        key="obj_q2",
     )
     q3 = st.radio(
         "Q3. Personalization-এর মূল উদ্দেশ্য কী?",
@@ -290,6 +307,7 @@ with tab_main:
             "Network Management",
         ],
         index=None,
+        key="obj_q3",
     )
 
     obj_answers = [q1, q2, q3]
@@ -337,6 +355,7 @@ with tab_main:
         ],
         index=None,
         placeholder="Select Primary Need Category...",
+        key="sec_b_cat",
     )
 
     need_q1_purpose = st.selectbox(
@@ -350,6 +369,7 @@ with tab_main:
         ],
         index=None,
         placeholder="Select Search Purpose...",
+        key="sec_b_q1",
     )
 
     need_q2_type = st.selectbox(
@@ -363,6 +383,7 @@ with tab_main:
         ],
         index=None,
         placeholder="Select Information Type...",
+        key="sec_b_q2",
     )
 
     need_q3_depth = st.selectbox(
@@ -375,6 +396,7 @@ with tab_main:
         ],
         index=None,
         placeholder="Select Information Depth...",
+        key="sec_b_q3",
     )
 
     need_q4_problem = st.selectbox(
@@ -388,6 +410,7 @@ with tab_main:
         ],
         index=None,
         placeholder="Select Main Search Problem...",
+        key="sec_b_q4",
     )
 
     st.markdown("---")
@@ -408,18 +431,21 @@ with tab_main:
         likert_opts,
         index=None,
         horizontal=True,
+        key="pref_q1",
     )
     pref_summary = st.radio(
         "2. Search Results-এর আগে একটি Short Summary পেতে চাই।",
         likert_opts,
         index=None,
         horizontal=True,
+        key="pref_q2",
     )
     pref_visual = st.radio(
         "3. Key Findings ও Methodology আলাদাভাবে থাকলে বুঝতে সুবিধা হয়।",
         likert_opts,
         index=None,
         horizontal=True,
+        key="pref_q3",
     )
 
   with col_right:
@@ -430,9 +456,10 @@ with tab_main:
     query = st.text_input(
         "আপনার অনুসন্ধান বিষয় লিখুন (Search Query):",
         placeholder="যেমন: artificial intelligence, library, personalization...",
+        key="search_query_box",
     )
 
-    if st.button("🔍 Search Documents"):
+    if st.button("🔍 Search Documents", key="btn_search"):
       if not group or not all(obj_answers):
         st.error(
             "⚠️ সার্চ করার আগে বাম পাশের Assigned Experiment Group এবং Stage"
@@ -525,18 +552,25 @@ with tab_main:
     st.subheader("6️⃣ Existing IR Features Evaluation (Checklist)")
     c1, c2 = st.columns(2)
     with c1:
-      f1 = st.checkbox("Keyword Search কার্যকর ছিল", value=False)
-      f2 = st.checkbox("Relevance Ranking সঠিক ছিল", value=False)
+      f1 = st.checkbox("Keyword Search কার্যকর ছিল", value=False, key="chk_f1")
+      f2 = st.checkbox(
+          "Relevance Ranking সঠিক ছিল", value=False, key="chk_f2"
+      )
     with c2:
-      f3 = st.checkbox("Summary উপস্থাপনা সহজবোধ্য ছিল", value=False)
-      f4 = st.checkbox("তথ্য খুঁজে পেতে কম সময় লেগেছে", value=False)
+      f3 = st.checkbox(
+          "Summary উপস্থাপনা সহজবোধ্য ছিল", value=False, key="chk_f3"
+      )
+      f4 = st.checkbox(
+          "তথ্য খুঁজে পেতে কম সময় লেগেছে", value=False, key="chk_f4"
+      )
     ir_feature_score = sum([f1, f2, f3, f4])
 
     # Stage 8 & 10: Understanding & Application Tests
     st.subheader("8️⃣ & 🔟 Information Assimilation Evaluation")
     understanding_ans = st.text_area(
         "8️⃣ Understanding (Comprehension Test): পঠিত PDF ডকুমেন্টগুলোর মূল"
-        " বক্তব্য নিজের ভাষায় লিখুন:"
+        " বক্তব্য নিজের ভাষায় লিখুন:",
+        key="und_text",
     )
     understanding_score = st.number_input(
         "Understanding Score (Evaluated 0–20)",
@@ -544,11 +578,13 @@ with tab_main:
         max_value=20.0,
         value=None,
         placeholder="0 - 20",
+        key="und_score",
     )
 
     application_ans = st.text_area(
         "🔟 Application (Practical Test): বাস্তব গ্রন্থাগার পরিষেবায় এই"
-        " জ্ঞান কীভাবে প্রয়োগ করবেন?"
+        " জ্ঞান কীভাবে প্রয়োগ করবেন?",
+        key="app_text",
     )
     application_score = st.number_input(
         "Application Score (Evaluated 0–10)",
@@ -556,6 +592,7 @@ with tab_main:
         max_value=10.0,
         value=None,
         placeholder="0 - 10",
+        key="app_score",
     )
 
     # Stage 11 & 12: Satisfaction & User Opinions
@@ -571,15 +608,18 @@ with tab_main:
         ],
         index=None,
         horizontal=True,
+        key="sat_radio",
     )
     interview_opinion = st.text_area(
         "12. User Opinions (Qualitative Feedback): সিস্টেমটি ব্যবহারের"
-        " অভিজ্ঞতা ও পরামর্শ লিখুন:"
+        " অভিজ্ঞতা ও পরামর্শ লিখুন:",
+        key="int_opinion",
     )
 
-    # চূড়ান্ত সংরক্ষণ বাটন (Validation সহ)
     if st.button(
-        "✅ Submit & Save Complete Research Data (Stages 1–12)", type="primary"
+        "✅ Submit & Save Complete Research Data (Stages 1–12)",
+        type="primary",
+        key="btn_submit_master",
     ):
       required_fields = [
           user_id,
@@ -659,16 +699,21 @@ with tab_main:
         )
 
 # ==============================================================================
-# TAB 2: STAGE 9 - DELAYED RETENTION TEST
+# TAB 2: STAGE 9 - DELAYED RETENTION TEST (Unique Keys Added)
 # ==============================================================================
 with tab_retention:
   st.subheader("9️⃣ Delayed Retention Test (৭ দিন পর পূরণীয়)")
   ret_user_id = st.text_input(
-      "Participant User ID (যেমন: U01)", placeholder="Enter User ID..."
+      "Participant User ID (যেমন: U01)",
+      placeholder="Enter User ID...",
+      key="ret_user_id",
   )
-  days_gap = st.number_input("মূল পরীক্ষার পর কত দিন অতিবাহিত হয়েছে?", 1, 30, 7)
+  days_gap = st.number_input(
+      "মূল পরীক্ষার পর কত দিন অতিবাহিত হয়েছে?", 1, 30, 7, key="ret_days"
+  )
   recall_ans = st.text_area(
-      "গত সপ্তাহে পঠিত PDF ডকুমেন্টগুলোর প্রধান ফলাফল ও ধারণা স্মৃতি থেকে লিখুন:"
+      "গত সপ্তাহে পঠিত PDF ডকুমেন্টগুলোর প্রধান ফলাফল ও ধারণা স্মৃতি থেকে লিখুন:",
+      key="ret_recall",
   )
   retention_score = st.number_input(
       "Retention Score (0–20)",
@@ -676,9 +721,10 @@ with tab_retention:
       max_value=20.0,
       value=None,
       placeholder="0 - 20",
+      key="ret_score",
   )
 
-  if st.button("💾 Save Retention Data"):
+  if st.button("💾 Save Retention Data", key="btn_save_retention"):
     if not ret_user_id:
       st.error("⚠️ অনুগ্রহ করে Participant User ID লিখুন।")
     else:
@@ -716,4 +762,5 @@ with tab_admin:
           data=df_temp.to_csv(index=False).encode("utf-8-sig"),
           file_name=fname,
           mime="text/csv",
+          key=f"dl_{fname}",
       )
