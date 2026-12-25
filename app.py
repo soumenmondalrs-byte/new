@@ -1,5 +1,6 @@
 from datetime import datetime
 import os
+import re
 import time
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -13,7 +14,8 @@ st.set_page_config(page_title="SmartLib PhD Research System", layout="wide")
 # ==========================================
 DOCS_FILE = "documents.csv"
 MASTER_FILE = "phd_12_stage_master_data.csv"
-SEARCH_LOG_FILE = "stage5_7_search_system_logs.csv"
+USER_PROFILE_FILE = "part3_user_profiles.csv"
+SEARCH_LOG_FILE = "stage5_search_behaviour_log.csv"
 RETENTION_FILE = "stage9_delayed_retention_data.csv"
 
 
@@ -102,6 +104,37 @@ def append_to_csv(filename, data_dict):
   df.to_csv(filename, mode="a", header=header, index=False, encoding="utf-8-sig")
 
 
+# ==========================================
+# PART 3: Rule-Based User Modelling Engine
+# ==========================================
+def determine_personalization_strategy(
+    knowledge_level, need_cat_short, edu_level, preferred_info_type
+):
+  """ধাপ ৯: Rule-Based User Modelling Rules নির্ধারণ করে"""
+  if edu_level == "Professional" or need_cat_short == "Professional Need":
+    condition = "Professional + Application"
+    strategy = "Case Studies and Guidelines"
+    target_complexity = "Intermediate"
+  elif knowledge_level == "Advanced" and need_cat_short == "Research Need":
+    condition = "Advanced + Research"
+    strategy = "Research Papers"
+    target_complexity = "Advanced"
+  elif knowledge_level == "Intermediate":
+    condition = "Intermediate + Learning"
+    strategy = "Explanatory Articles"
+    target_complexity = "Intermediate"
+  else:
+    condition = "Beginner + Learning"
+    strategy = "Introductory Content"
+    target_complexity = "Beginner"
+
+  # যদি ব্যবহারকারী Section B-তে নির্দিষ্ট Content Type পছন্দ করে থাকেন তাও যুক্ত হবে
+  if preferred_info_type:
+    strategy = f"{strategy} (Preferred: {preferred_info_type})"
+
+  return condition, strategy, target_complexity
+
+
 # Session State ইনিশিয়ালাইজেশন
 if "session_start" not in st.session_state:
   st.session_state.session_start = time.time()
@@ -109,6 +142,14 @@ if "queries_executed" not in st.session_state:
   st.session_state.queries_executed = []
 if "clicked_docs" not in st.session_state:
   st.session_state.clicked_docs = []
+if "selected_doc" not in st.session_state:
+  st.session_state.selected_doc = "None"
+if "last_num_results" not in st.session_state:
+  st.session_state.last_num_results = 0
+if "last_search_results" not in st.session_state:
+  st.session_state.last_search_results = pd.DataFrame()
+if "last_perf_metrics" not in st.session_state:
+  st.session_state.last_perf_metrics = {}
 
 # ==========================================
 # ২. ডেটাসেট যাচাই ও হেডার
@@ -132,13 +173,13 @@ else:
   )
 
 tab_main, tab_retention, tab_admin = st.tabs([
-    "🔬 Main Experiment (Stages 1–8, 10–12)",
+    "🔬 Main Experiment (Stages 1–12)",
     "⏳ Delayed Retention Test (Stage 9)",
     "📊 Researcher Dashboard & CSV Export",
 ])
 
 # ==============================================================================
-# TAB 1: MAIN EXPERIMENT (Stages 1–8 & 10–12)
+# TAB 1: MAIN EXPERIMENT
 # ==============================================================================
 with tab_main:
   col_left, col_right = st.columns([1.2, 1.3])
@@ -148,11 +189,20 @@ with tab_main:
     # Stage 1: Questionnaire – Section A: User Background
     # ------------------------------------------
     st.subheader("1️⃣ Questionnaire – Section A: User Background")
+    st.caption(
+        "🔒 Privacy Notice: আসল নাম ব্যবহার করবেন না। কেবল U01, U02, U03-এর"
+        " মতো Unique User ID ব্যবহার করুন।"
+    )
     user_id = st.text_input(
-        "Participant User ID (যেমন: U01)",
-        placeholder="Enter User ID...",
+        "Unique User ID (যেমন: U01, U02, U03)",
+        placeholder="U01",
         key="main_user_id",
     )
+    if user_id and not re.match(r"^U\d{2,3}$", user_id.strip().upper()):
+      st.warning(
+          "⚠️ অনুগ্রহ করে সঠিক ফরম্যাটে Unique User ID দিন (যেমন: U01, U02)।"
+      )
+
     group = st.selectbox(
         "Assigned Experiment Group",
         ["Group A (Traditional IR)", "Group B (Personalized IR)"],
@@ -325,19 +375,9 @@ with tab_main:
         user_model_level = "Intermediate"
       else:
         user_model_level = "Advanced"
-
-      st.success(
-          f"🧠 **User Model Classified:** `{user_model_level}` | Self-Assessment"
-          f" Avg: `{sa_mean}/5` ({sa_pct}%) | Objective Test Score:"
-          f" `{knowledge_pct}%`"
-      )
     else:
       knowledge_pct = 0.0
-      user_model_level = "Intermediate"
-      st.warning(
-          "⚠️ অনুগ্রহ করে Stage 2-এর সবকটি প্রশ্নের উত্তর সিলেক্ট করুন, তবেই আপনার"
-          " সঠিক User Model তৈরি হবে।"
-      )
+      user_model_level = "Pending"
 
     st.markdown("---")
 
@@ -416,7 +456,7 @@ with tab_main:
     st.markdown("---")
 
     # ------------------------------------------
-    # Stage 4: User Preferences Collection (Parameters + Questionnaire Section C)
+    # Stage 4: User Preferences Collection
     # ------------------------------------------
     st.subheader("4️⃣ User Preferences Collection")
     st.markdown("**Part A: Information Presentation Parameters**")
@@ -539,13 +579,63 @@ with tab_main:
       sec_c_scores = [0, 0, 0, 0, 0, 0]
 
   with col_right:
+    # ==========================================================================
+    # PART 3: USER MODEL DEVELOPMENT (ধাপ ৮ ও ধাপ ৯)
+    # ==========================================================================
+    st.subheader("🧠 PART 3: Dynamic User Model & Structured User Profile")
+
+    need_cat_short = (
+        need_category.split(" (")[0] if need_category else "Not Selected"
+    )
+    user_condition, personalization_strategy, target_complexity = (
+        determine_personalization_strategy(
+            user_model_level, need_cat_short, edu_level, need_q2_type
+        )
+    )
+
+    with st.container(border=True):
+      st.markdown(
+          f"**৮. Structured User Profile — ID:** `{user_id.strip().upper() if user_id else 'Unassigned'}`"
+      )
+      profile_table_data = {
+          "User Factor / Parameter": [
+              "1. Educational Level (User Classification)",
+              "2. Knowledge Level & Score (Content Difficulty)",
+              "3. Information Need (Search Purpose)",
+              "4. User Preference (Content Presentation)",
+              "5. Search Behaviour (Search Pattern)",
+              "6. Search Experience (Search Support)",
+              "7. Subject Interest (Topic Recommendation)",
+          ],
+          "Captured Value": [
+              edu_level if edu_level else "Pending...",
+              f"{user_model_level} ({knowledge_pct}%)"
+              if all(obj_answers)
+              else "Pending...",
+              f"{need_cat_short} ({need_q1_purpose if need_q1_purpose else '-'})",
+              f"{pref_language if pref_language else '-'} | {pref_reading_style if pref_reading_style else '-'} | {pref_info_format if pref_info_format else '-'}",
+              f"Queries: {len(st.session_state.queries_executed)} | Clicked: {len(st.session_state.clicked_docs)}",
+              ir_exp if ir_exp else "Pending...",
+              subject if subject else "Pending...",
+          ],
+      }
+      st.table(pd.DataFrame(profile_table_data))
+
+      st.success(
+          f"⚙️ **৯. Applied Rule-Based Personalization Strategy:**\n"
+          f"* **Matched Condition:** `{user_condition}`\n"
+          f"* **Personalization Strategy:** `{personalization_strategy}`"
+      )
+
+    st.markdown("---")
+
     # ------------------------------------------
-    # Stage 5 & 7: TF-IDF Search Engine & Personalization
+    # Stage 5 & 7: Search Behaviour & IR System
     # ------------------------------------------
-    st.subheader("5️⃣ & 7️⃣ SmartLib Search Engine (20 PDF Knowledge Base)")
+    st.subheader("5️⃣ & 7️⃣ Search Behaviour & IR System (Method A: Search Log)")
     query = st.text_input(
         "আপনার অনুসন্ধান বিষয় লিখুন (Search Query):",
-        placeholder="যেমন: artificial intelligence, library, personalization...",
+        placeholder="যেমন: AI in Library, personalization, user model...",
         key="search_query_box",
     )
 
@@ -559,7 +649,14 @@ with tab_main:
         st.warning("⚠️ অনুগ্রহ করে একটি Search Query লিখুন।")
       else:
         t0 = time.time()
-        st.session_state.queries_executed.append(query)
+        now_dt = datetime.now()
+        search_date = now_dt.strftime("%d/%m/%Y")
+        search_time = now_dt.strftime("%I:%M %p")
+
+        st.session_state.queries_executed.append(query.strip())
+        query_revision = (
+            "Yes" if len(st.session_state.queries_executed) > 1 else "No"
+        )
 
         vectorizer = TfidfVectorizer(stop_words="english")
         tfidf_matrix = vectorizer.fit_transform(docs_df["Search_Corpus"])
@@ -569,72 +666,150 @@ with tab_main:
         results_df = docs_df.copy()
         results_df["Base_Score"] = sim_scores
 
+        # Group B হলে PART 3-এর Rule-Based User Model অনুযায়ী র‍্যাঙ্কিং হবে
         if group == "Group B (Personalized IR)":
           level_boost = results_df["Complexity"].apply(
-              lambda c: 0.35 if c == user_model_level else 0.0
+              lambda c: 0.35 if c == target_complexity else 0.0
           )
           results_df["Final_Score"] = results_df["Base_Score"] + level_boost
         else:
           results_df["Final_Score"] = results_df["Base_Score"]
 
-        top_results = results_df.sort_values(
+        matched_df = results_df[results_df["Base_Score"] > 0.01].sort_values(
             by="Final_Score", ascending=False
-        ).head(5)
+        )
+        num_results = (
+            len(matched_df) if len(matched_df) > 0 else len(results_df)
+        )
+        top_results = (
+            matched_df.head(5)
+            if len(matched_df) > 0
+            else results_df.sort_values(
+                by="Final_Score", ascending=False
+            ).head(5)
+        )
 
         response_time_ms = round((time.time() - t0) * 1000, 2)
-        relevant_hits = sum(top_results["Base_Score"] > 0.05)
-        precision_at_5 = round(relevant_hits / 5, 2)
+        precision_at_5 = round(
+            sum(top_results["Base_Score"] > 0.05) / 5, 2
+        )
+        time_spent_min = round(
+            (time.time() - st.session_state.session_start) / 60, 2
+        )
+
+        st.session_state.last_num_results = num_results
+        st.session_state.last_search_results = top_results
+        st.session_state.last_perf_metrics = {
+            "response_ms": response_time_ms,
+            "precision": precision_at_5,
+            "date": search_date,
+            "time": search_time,
+            "revision": query_revision,
+        }
 
         append_to_csv(
             SEARCH_LOG_FILE,
             {
-                "User_ID": user_id,
+                "User_ID": user_id.strip().upper() if user_id else "Unknown",
                 "Group": group,
-                "User_Model_Level": user_model_level,
-                "Timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                "Query": query,
+                "Applied_User_Rule": user_condition,
+                "Search_Query": query.strip(),
+                "Search_Date": search_date,
+                "Search_Time": search_time,
+                "Number_of_Results": num_results,
+                "Selected_Document": st.session_state.selected_doc,
+                "Time_Spent_Min": time_spent_min,
+                "Query_Revision": query_revision,
+                "Clicked_Documents_Count": len(
+                    set(st.session_state.clicked_docs)
+                ),
                 "System_Response_ms": response_time_ms,
                 "Precision_at_5": precision_at_5,
-                "Top_Doc_ID": top_results.iloc[0]["Doc_ID"],
-                "Top_Doc_Title": top_results.iloc[0]["Title"],
             },
         )
 
-        st.caption(
-            f"⚙️ System Performance Log: Response = {response_time_ms} ms |"
-            f" Precision@5 = {precision_at_5} | Mode = {group}"
-        )
+    if not st.session_state.last_search_results.empty:
+      m = st.session_state.last_perf_metrics
+      st.caption(
+          f"⚙️ System Log: Date = {m.get('date')} | Time = {m.get('time')} |"
+          f" Number of Results = {st.session_state.last_num_results} | Query"
+          f" Revision = {m.get('revision')} | Response ="
+          f" {m.get('response_ms')} ms"
+      )
 
-        for idx, row in top_results.iterrows():
-          with st.expander(
-              f"📄 [{row['Doc_ID']}] {row['Title']}  |  Level:"
-              f" {row['Complexity']}"
+      for idx, row in st.session_state.last_search_results.iterrows():
+        with st.expander(
+            f"📄 [{row['Doc_ID']}] {row['Title']}  |  Level:"
+            f" {row['Complexity']}",
+            expanded=True,
+        ):
+          st.write(f"**Authors:** {row['Authors']}")
+
+          if group == "Group B (Personalized IR)":
+            st.success(
+                f"💡 **Personalized Strategy ({personalization_strategy}):**"
+                f" {row['Summary']}"
+            )
+            if row["Key_Findings"]:
+              st.info(f"🎯 **Key Findings:** {row['Key_Findings']}")
+            if row["Methodology"] and target_complexity in [
+                "Intermediate",
+                "Advanced",
+            ]:
+              st.write(f"🔬 **Methodology:** {row['Methodology']}")
+            with st.popover("📖 Read Full Original Abstract"):
+              st.write(row["Abstract"])
+          else:
+            st.write(f"**Abstract:** {row['Abstract']}")
+
+          if st.button(
+              f"✅ Select & Read Document ({row['Doc_ID']})",
+              key=f"sel_{row['Doc_ID']}",
           ):
-            st.write(f"**Authors:** {row['Authors']}")
-
-            if group == "Group B (Personalized IR)":
-              st.success(
-                  f"💡 **Personalized Simplified Summary ({user_model_level}"
-                  f" Aid):** {row['Summary']}"
-              )
-              if row["Key_Findings"]:
-                st.info(f"🎯 **Key Findings:** {row['Key_Findings']}")
-              if row["Methodology"] and user_model_level in [
-                  "Intermediate",
-                  "Advanced",
-              ]:
-                st.write(f"🔬 **Methodology:** {row['Methodology']}")
-              with st.popover("📖 Read Full Original Abstract"):
-                st.write(row["Abstract"])
-            else:
-              st.write(f"**Abstract:** {row['Abstract']}")
-
-            if st.button(
-                f"✅ Select & Read Document ({row['Doc_ID']})",
-                key=f"sel_{row['Doc_ID']}_{len(st.session_state.queries_executed)}",
-            ):
+            doc_label = f"{row['Doc_ID']} ({row['Title'][:30]}...)"
+            st.session_state.selected_doc = doc_label
+            if row["Doc_ID"] not in st.session_state.clicked_docs:
               st.session_state.clicked_docs.append(row["Doc_ID"])
-              st.toast(f"Document {row['Doc_ID']} logged in Search Behaviour!")
+
+            now_click = datetime.now()
+            time_spent_now = round(
+                (time.time() - st.session_state.session_start) / 60, 2
+            )
+            last_q = (
+                st.session_state.queries_executed[-1]
+                if st.session_state.queries_executed
+                else ""
+            )
+            rev_now = (
+                "Yes" if len(st.session_state.queries_executed) > 1 else "No"
+            )
+
+            append_to_csv(
+                SEARCH_LOG_FILE,
+                {
+                    "User_ID": (
+                        user_id.strip().upper() if user_id else "Unknown"
+                    ),
+                    "Group": group if group else "Unknown",
+                    "Applied_User_Rule": user_condition,
+                    "Search_Query": last_q,
+                    "Search_Date": now_click.strftime("%d/%m/%Y"),
+                    "Search_Time": now_click.strftime("%I:%M %p"),
+                    "Number_of_Results": st.session_state.last_num_results,
+                    "Selected_Document": doc_label,
+                    "Time_Spent_Min": time_spent_now,
+                    "Query_Revision": rev_now,
+                    "Clicked_Documents_Count": len(
+                        set(st.session_state.clicked_docs)
+                    ),
+                    "System_Response_ms": m.get("response_ms", 0),
+                    "Precision_at_5": m.get("precision", 0),
+                },
+            )
+            st.success(
+                f"📌 Selected: **{row['Doc_ID']}** | Total Clicked Documents:"
+                f" **{len(st.session_state.clicked_docs)}**"
+            )
 
     st.markdown("---")
 
@@ -706,9 +881,9 @@ with tab_main:
         key="int_opinion",
     )
 
-    # চূড়ান্ত সংরক্ষণ বাটন (Stage 4-এর সব নতুন ফিল্ডসহ Validation)
+    # চূড়ান্ত সংরক্ষণ বাটন (Master Data + PART 3 Structured User Profile সেভ)
     if st.button(
-        "✅ Submit & Save Complete Research Data (Stages 1–12)",
+        "✅ Submit & Save Complete Research Data (Stages 1–12 & User Model)",
         type="primary",
         key="btn_submit_master",
     ):
@@ -746,11 +921,42 @@ with tab_main:
             " ক্লিক করে পূরণ করুন।"
         )
       else:
+        clean_uid = user_id.strip().upper()
+        now_submit = datetime.now()
         total_time_min = round(
             (time.time() - st.session_state.session_start) / 60, 2
         )
+        query_rev_final = (
+            "Yes" if len(st.session_state.queries_executed) > 1 else "No"
+        )
+
+        # ১. PART 3: Structured User Profile সংরক্ষণ (ধাপ ৮ ও ধাপ ৯)
+        user_profile_record = {
+            "User_ID": clean_uid,
+            "Group": group,
+            "Param1_Educational_Level": edu_level,
+            "Param2_Knowledge_Level": user_model_level,
+            "Param2_Knowledge_Score_Pct": knowledge_pct,
+            "Param3_Information_Need": need_cat_short,
+            "Param4_Preferred_Language": pref_language,
+            "Param4_Preferred_Content": need_q2_type,
+            "Param4_Reading_Preference": pref_reading_style,
+            "Param4_Presentation_Format": f"{pref_info_format} ({pref_presentation})",
+            "Param5_Search_Queries_Count": len(
+                st.session_state.queries_executed
+            ),
+            "Param5_Clicked_Docs_Count": len(st.session_state.clicked_docs),
+            "Param6_Search_Experience": ir_exp,
+            "Param7_Subject_Interest": subject,
+            "Rule_User_Condition": user_condition,
+            "Rule_Personalization_Strategy": personalization_strategy,
+            "Created_Timestamp": now_submit.strftime("%Y-%m-%d %H:%M:%S"),
+        }
+        append_to_csv(USER_PROFILE_FILE, user_profile_record)
+
+        # ২. সম্পূর্ণ Master Dataset সংরক্ষণ
         master_record = {
-            "User_ID": user_id,
+            "User_ID": clean_uid,
             "Group": group,
             "1_Educational_Qualification": edu_level,
             "1_Subject_Specialization": subject,
@@ -768,7 +974,7 @@ with tab_main:
             "2_Self_Assessment_Pct": sa_pct,
             "2_Objective_Knowledge_Pct": knowledge_pct,
             "2_User_Model_Level": user_model_level,
-            "3_Primary_Need_Category": need_category.split(" (")[0],
+            "3_Primary_Need_Category": need_cat_short,
             "3_Q1_Search_Purpose": need_q1_purpose,
             "3_Q2_Preferred_Info_Type": need_q2_type,
             "3_Q3_Required_Depth": need_q3_depth,
@@ -785,10 +991,22 @@ with tab_main:
             "4_SecC_Q4_With_Examples": sec_c_scores[3],
             "4_SecC_Q5_Diagram_Table": sec_c_scores[4],
             "4_SecC_Q6_Personalized_Results": sec_c_scores[5],
+            "Part3_User_Condition": user_condition,
+            "Part3_Personalization_Strategy": personalization_strategy,
+            "5_Search_Queries_List": " | ".join(
+                st.session_state.queries_executed
+            ),
             "5_Total_Queries": len(st.session_state.queries_executed),
-            "5_Selected_Docs": ",".join(set(st.session_state.clicked_docs)),
-            "5_Selected_Docs_Count": len(set(st.session_state.clicked_docs)),
-            "5_Total_Time_Min": total_time_min,
+            "5_Search_Date": now_submit.strftime("%d/%m/%Y"),
+            "5_Search_Time": now_submit.strftime("%I:%M %p"),
+            "5_Number_of_Results": st.session_state.last_num_results,
+            "5_Selected_Document": st.session_state.selected_doc,
+            "5_Time_Spent_Min": total_time_min,
+            "5_Query_Revision": query_rev_final,
+            "5_Clicked_Documents_List": ",".join(
+                st.session_state.clicked_docs
+            ),
+            "5_Clicked_Documents_Count": len(st.session_state.clicked_docs),
             "6_IR_Features_Score": ir_feature_score,
             "8_Understanding_Text": understanding_ans,
             "8_Understanding_Score": understanding_score or 0.0,
@@ -799,7 +1017,8 @@ with tab_main:
         }
         append_to_csv(MASTER_FILE, master_record)
         st.success(
-            f"🎉 {user_id}-এর সম্পূর্ণ ডেটা '{MASTER_FILE}' ফাইলে সংরক্ষিত হয়েছে!"
+            f"🎉 {clean_uid}-এর সম্পূর্ণ ডেটা '{MASTER_FILE}' এবং"
+            f" '{USER_PROFILE_FILE}' ফাইলে সংরক্ষিত হয়েছে!"
         )
 
 # ==============================================================================
@@ -809,7 +1028,7 @@ with tab_retention:
   st.subheader("9️⃣ Delayed Retention Test (৭ দিন পর পূরণীয়)")
   ret_user_id = st.text_input(
       "Participant User ID (যেমন: U01)",
-      placeholder="Enter User ID...",
+      placeholder="U01",
       key="ret_user_id",
   )
   days_gap = st.number_input(
@@ -835,7 +1054,7 @@ with tab_retention:
       append_to_csv(
           RETENTION_FILE,
           {
-              "User_ID": ret_user_id,
+              "User_ID": ret_user_id.strip().upper(),
               "Days_After_Test": days_gap,
               "Recall_Response": recall_ans,
               "9_Retention_Score": retention_score or 0.0,
@@ -843,8 +1062,8 @@ with tab_retention:
           },
       )
       st.success(
-          f"✅ {ret_user_id}-এর Retention ডেটা '{RETENTION_FILE}'-এ সংরক্ষিত"
-          " হয়েছে!"
+          f"✅ {ret_user_id.strip().upper()}-এর Retention ডেটা"
+          f" '{RETENTION_FILE}'-এ সংরক্ষিত হয়েছে!"
       )
 
 # ==============================================================================
@@ -855,12 +1074,14 @@ with tab_admin:
 
   for label, fname in [
       ("Master Dataset (Stages 1–12)", MASTER_FILE),
-      ("Search & System Logs (Stages 5 & 7)", SEARCH_LOG_FILE),
+      ("PART 3: Structured User Profiles (U01, U02...)", USER_PROFILE_FILE),
+      ("Stage 5: Search Behaviour Logs (Method A)", SEARCH_LOG_FILE),
       ("Delayed Retention Data (Stage 9)", RETENTION_FILE),
   ]:
     if os.path.exists(fname):
       df_temp = pd.read_csv(fname)
       st.write(f"**{label}** — মোট রেকর্ড: {len(df_temp)}")
+      st.dataframe(df_temp.tail(5), use_container_width=True)
       st.download_button(
           label=f"⬇️ Download {fname}",
           data=df_temp.to_csv(index=False).encode("utf-8-sig"),
