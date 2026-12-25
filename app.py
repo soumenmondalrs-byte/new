@@ -24,7 +24,6 @@ def load_local_documents(filepath):
     return pd.DataFrame()
 
   df = pd.read_csv(filepath)
-  # কলামের নামগুলো ছোট হাতের করে নেওয়া যাতে নামের পার্থক্যে এরর না হয়
   col_map = {c.lower().strip(): c for c in df.columns}
 
   standardized = pd.DataFrame()
@@ -32,7 +31,9 @@ def load_local_documents(filepath):
       col_map.get("doc_id", col_map.get("id", df.columns[0]))
   ].astype(str)
   standardized["Title"] = df[
-      col_map.get("title", df.columns[1] if len(df.columns) > 1 else df.columns[0])
+      col_map.get(
+          "title", df.columns[1] if len(df.columns) > 1 else df.columns[0]
+      )
   ].fillna("Untitled Document")
   standardized["Authors"] = (
       df[col_map["authors"]].fillna("Unknown")
@@ -45,7 +46,7 @@ def load_local_documents(filepath):
       else standardized["Title"]
   )
 
-  # Complexity কলাম ম্যাপ করা (1/2/3 অথবা Beginner/Intermediate/Advanced যাই থাকুক)
+  # Complexity কলাম ম্যাপ করা (1/2/3 অথবা Beginner/Intermediate/Advanced)
   if "complexity" in col_map:
     raw_comp = df[col_map["complexity"]].astype(str).str.strip().str.lower()
     comp_dict = {
@@ -76,7 +77,6 @@ def load_local_documents(filepath):
   else:
     standardized["Summary"] = standardized["Abstract"].str[:250] + "..."
 
-  # Methodology ও Key Findings (যদি আপনার CSV-তে থাকে)
   standardized["Methodology"] = (
       df[col_map["methodology"]].fillna("Not specified")
       if "methodology" in col_map
@@ -88,7 +88,6 @@ def load_local_documents(filepath):
       else ""
   )
 
-  # সার্চের জন্য সম্মিলিত টেক্সট তৈরি
   standardized["Search_Corpus"] = (
       standardized["Title"].astype(str)
       + " "
@@ -134,7 +133,6 @@ else:
       " Documents** loaded successfully."
   )
 
-# ৩টি প্রধান ট্যাব
 tab_main, tab_retention, tab_admin = st.tabs([
     "🔬 Main Experiment (Stages 1–8, 10–12)",
     "⏳ Delayed Retention Test (Stage 9)",
@@ -145,29 +143,57 @@ tab_main, tab_retention, tab_admin = st.tabs([
 # TAB 1: MAIN EXPERIMENT (Stages 1–8 & 10–12)
 # ==============================================================================
 with tab_main:
-  col_left, col_right = st.columns([1, 1.5])
+  col_left, col_right = st.columns([1.05, 1.45])
 
   with col_left:
-    # Stage 1: User Background
-    st.subheader("1️⃣ User Background (Classification)")
-    user_id = st.text_input("User ID (যেমন: U01)", value="U01")
+    # ------------------------------------------
+    # Stage 1: Questionnaire – Section A: User Background (7 Questions)
+    # ------------------------------------------
+    st.subheader("1️⃣ Questionnaire – Section A: User Background")
+    user_id = st.text_input("Participant User ID (যেমন: U01)", value="U01")
     group = st.selectbox(
-        "Experiment Group",
+        "Assigned Experiment Group",
         ["Group A (Traditional IR)", "Group B (Personalized IR)"],
     )
+
     edu_level = st.selectbox(
-        "Educational Qualification",
+        "1. Educational Qualification",
         ["UG", "PG", "Research Scholar", "Professional"],
     )
     subject = st.selectbox(
-        "Subject Specialization",
-        ["Library & Info Science", "Science", "Arts", "Commerce", "Social Science"],
+        "2. Subject Specialization",
+        ["Science", "Arts", "Commerce", "Social Science"],
     )
-    ir_exp = st.selectbox(
-        "Search Engine Experience", ["Beginner", "Intermediate", "Advanced"]
+    age_group = st.selectbox(
+        "3. Age Group",
+        ["18–25", "26–35", "36–45", "Above 45"],
+    )
+    internet_usage = st.radio(
+        "4. Internet Usage",
+        ["Daily", "Weekly", "Occasionally"],
+        horizontal=True,
+    )
+    ir_exp = st.radio(
+        "5. Search Engine Experience",
+        ["Beginner", "Intermediate", "Advanced"],
+        horizontal=True,
+    )
+    acad_db_usage = st.radio(
+        "6. Academic Database Usage",
+        ["Never", "Occasionally", "Frequently"],
+        horizontal=True,
+    )
+    dig_lib_usage = st.radio(
+        "7. Digital Library Usage",
+        ["Yes", "No"],
+        horizontal=True,
     )
 
-    # Stage 2: Knowledge Level (Pre-Test)
+    st.markdown("---")
+
+    # ------------------------------------------
+    # Stage 2: Knowledge Level (Pre-Test -> User Modelling)
+    # ------------------------------------------
     st.subheader("2️⃣ Pre-Test Knowledge Level (User Modelling)")
     q1 = st.radio(
         "Q1. Information Retrieval (IR)-এর প্রধান কাজ কী?",
@@ -215,7 +241,9 @@ with tab_main:
         f"🧠 Detected User Model: **{user_model_level}** ({knowledge_pct}%)"
     )
 
+    # ------------------------------------------
     # Stage 3: Information Needs
+    # ------------------------------------------
     st.subheader("3️⃣ Information Needs")
     info_need = st.selectbox(
         "Primary Search Purpose",
@@ -226,7 +254,9 @@ with tab_main:
         ["Short Summary", "Moderate Explanation", "Full Research Details"],
     )
 
+    # ------------------------------------------
     # Stage 4: User Preferences (Likert Scale)
+    # ------------------------------------------
     st.subheader("4️⃣ User Preferences (Likert 1–5)")
     pref_simple = st.slider(
         "আমি সহজ ভাষায় লেখা সারসংক্ষেপ পছন্দ করি", 1, 5, 4
@@ -239,7 +269,9 @@ with tab_main:
     )
 
   with col_right:
+    # ------------------------------------------
     # Stage 5 & 7: TF-IDF Search Engine & Personalization
+    # ------------------------------------------
     st.subheader("5️⃣ & 7️⃣ SmartLib Search Engine (20 PDF Knowledge Base)")
     query = st.text_input(
         "আপনার অনুসন্ধান বিষয় লিখুন (Search Query):",
@@ -250,7 +282,6 @@ with tab_main:
       t0 = time.time()
       st.session_state.queries_executed.append(query)
 
-      # TF-IDF Cosine Similarity দিয়ে আপনার ২০টি PDF থেকে প্রাসঙ্গিক ডকুমেন্ট খোঁজা
       vectorizer = TfidfVectorizer(stop_words="english")
       tfidf_matrix = vectorizer.fit_transform(docs_df["Search_Corpus"])
       query_vec = vectorizer.transform([query])
@@ -259,17 +290,14 @@ with tab_main:
       results_df = docs_df.copy()
       results_df["Base_Score"] = sim_scores
 
-      # Group B (Personalized IR) হলে User Model অনুযায়ী র‍্যাঙ্কিং বুস্ট করা
       if group == "Group B (Personalized IR)":
         level_boost = results_df["Complexity"].apply(
             lambda c: 0.35 if c == user_model_level else 0.0
         )
         results_df["Final_Score"] = results_df["Base_Score"] + level_boost
       else:
-        # Group A (Traditional IR): শুধুমাত্র প্রথাগত Keyword Similarity অনুযায়ী সাজাবে
         results_df["Final_Score"] = results_df["Base_Score"]
 
-      # শীর্ষ ৫টি ডকুমেন্ট নির্বাচন
       top_results = results_df.sort_values(
           by="Final_Score", ascending=False
       ).head(5)
@@ -278,7 +306,6 @@ with tab_main:
       relevant_hits = sum(top_results["Base_Score"] > 0.05)
       precision_at_5 = round(relevant_hits / 5, 2)
 
-      # Stage 5 & 7 লগ সংরক্ষণ
       append_to_csv(
           SEARCH_LOG_FILE,
           {
@@ -305,7 +332,6 @@ with tab_main:
         ):
           st.write(f"**Authors:** {row['Authors']}")
 
-          # Group B-তে Assimilation Aids (Simplified Summary, Key Findings) হাইলাইট করে দেখানো হবে
           if group == "Group B (Personalized IR)":
             st.success(
                 f"💡 **Personalized Simplified Summary ({user_model_level} Aid):**"
@@ -321,7 +347,6 @@ with tab_main:
             with st.popover("📖 Read Full Original Abstract"):
               st.write(row["Abstract"])
           else:
-            # Group A-তে শুধুমাত্র প্রথাগত কাঁচা Abstract দেখানো হবে
             st.write(f"**Abstract:** {row['Abstract']}")
 
           if st.button(
@@ -372,7 +397,7 @@ with tab_main:
         " অভিজ্ঞতা ও পরামর্শ লিখুন:"
     )
 
-    # চূড়ান্ত সংরক্ষণ বাটন
+    # চূড়ান্ত সংরক্ষণ বাটন (Section A-এর সব ৭টি কলামসহ)
     if st.button(
         "✅ Submit & Save Complete Research Data (Stages 1–12)", type="primary"
     ):
@@ -382,9 +407,13 @@ with tab_main:
       master_record = {
           "User_ID": user_id,
           "Group": group,
-          "1_Education": edu_level,
-          "1_Subject": subject,
-          "1_IR_Experience": ir_exp,
+          "1_Educational_Qualification": edu_level,
+          "1_Subject_Specialization": subject,
+          "1_Age_Group": age_group,
+          "1_Internet_Usage": internet_usage,
+          "1_Search_Engine_Experience": ir_exp,
+          "1_Academic_Database_Usage": acad_db_usage,
+          "1_Digital_Library_Usage": dig_lib_usage,
           "2_Pre_Knowledge_Pct": knowledge_pct,
           "2_User_Model_Level": user_model_level,
           "3_Information_Need": info_need,
