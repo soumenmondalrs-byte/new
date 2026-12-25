@@ -141,7 +141,7 @@ tab_main, tab_retention, tab_admin = st.tabs([
 # TAB 1: MAIN EXPERIMENT (Stages 1–8 & 10–12)
 # ==============================================================================
 with tab_main:
-  col_left, col_right = st.columns([1.15, 1.35])
+  col_left, col_right = st.columns([1.2, 1.3])
 
   with col_left:
     # ------------------------------------------
@@ -416,9 +416,64 @@ with tab_main:
     st.markdown("---")
 
     # ------------------------------------------
-    # Stage 4: User Preferences (Likert Scale 1-5)
+    # Stage 4: User Preferences Collection (Parameters + Questionnaire Section C)
     # ------------------------------------------
-    st.subheader("4️⃣ User Preferences (Likert Scale 1–5)")
+    st.subheader("4️⃣ User Preferences Collection")
+    st.markdown("**Part A: Information Presentation Parameters**")
+
+    p_col1, p_col2 = st.columns(2)
+    with p_col1:
+      pref_doc_type = st.selectbox(
+          "Document Type",
+          ["PDF", "Article", "Book", "Video"],
+          index=None,
+          placeholder="Select Document Type...",
+          key="pref_param_doctype",
+      )
+      pref_reading_style = st.selectbox(
+          "Reading Style",
+          ["Simple", "Technical"],
+          index=None,
+          placeholder="Select Reading Style...",
+          key="pref_param_style",
+      )
+      pref_doc_length = st.selectbox(
+          "Document Length",
+          ["Short", "Medium", "Long"],
+          index=None,
+          placeholder="Select Document Length...",
+          key="pref_param_length",
+      )
+
+    with p_col2:
+      pref_language = st.selectbox(
+          "Language",
+          ["Bengali", "English", "Hindi"],
+          index=None,
+          placeholder="Select Language...",
+          key="pref_param_lang",
+      )
+      pref_info_format = st.selectbox(
+          "Information Format",
+          ["Summary", "Full Text"],
+          index=None,
+          placeholder="Select Information Format...",
+          key="pref_param_format",
+      )
+      pref_presentation = st.selectbox(
+          "Presentation",
+          ["Text", "Table", "Diagram"],
+          index=None,
+          placeholder="Select Presentation...",
+          key="pref_param_pres",
+      )
+
+    st.markdown("**Part B: Questionnaire – Section C (5-Point Likert Scale)**")
+    st.caption(
+        "1 = Strongly Disagree | 2 = Disagree | 3 = Neutral | 4 = Agree | 5 ="
+        " Strongly Agree"
+    )
+
     likert_opts = [
         "1 - Strongly Disagree",
         "2 - Disagree",
@@ -426,27 +481,62 @@ with tab_main:
         "4 - Agree",
         "5 - Strongly Agree",
     ]
-    pref_simple = st.radio(
+
+    sec_c_q1 = st.radio(
         "1. আমি সহজ ভাষায় লেখা Information পছন্দ করি।",
         likert_opts,
         index=None,
         horizontal=True,
-        key="pref_q1",
+        key="sec_c_q1",
     )
-    pref_summary = st.radio(
+    sec_c_q2 = st.radio(
         "2. Search Results-এর আগে একটি Short Summary পেতে চাই।",
         likert_opts,
         index=None,
         horizontal=True,
-        key="pref_q2",
+        key="sec_c_q2",
     )
-    pref_visual = st.radio(
-        "3. Key Findings ও Methodology আলাদাভাবে থাকলে বুঝতে সুবিধা হয়।",
+    sec_c_q3 = st.radio(
+        "3. আমি Research Article পড়তে পছন্দ করি।",
         likert_opts,
         index=None,
         horizontal=True,
-        key="pref_q3",
+        key="sec_c_q3",
     )
+    sec_c_q4 = st.radio(
+        "4. Information-এর সঙ্গে Example থাকলে বুঝতে সুবিধা হয়।",
+        likert_opts,
+        index=None,
+        horizontal=True,
+        key="sec_c_q4",
+    )
+    sec_c_q5 = st.radio(
+        "5. আমি Diagram এবং Table-সহ Information পছন্দ করি।",
+        likert_opts,
+        index=None,
+        horizontal=True,
+        key="sec_c_q5",
+    )
+    sec_c_q6 = st.radio(
+        "6. আমি নিজের পছন্দ অনুযায়ী Search Results দেখতে চাই।",
+        likert_opts,
+        index=None,
+        horizontal=True,
+        key="sec_c_q6",
+    )
+
+    sec_c_responses = [
+        sec_c_q1,
+        sec_c_q2,
+        sec_c_q3,
+        sec_c_q4,
+        sec_c_q5,
+        sec_c_q6,
+    ]
+    if all(sec_c_responses):
+      sec_c_scores = [int(r.split(" - ")[0]) for r in sec_c_responses]
+    else:
+      sec_c_scores = [0, 0, 0, 0, 0, 0]
 
   with col_right:
     # ------------------------------------------
@@ -616,6 +706,7 @@ with tab_main:
         key="int_opinion",
     )
 
+    # চূড়ান্ত সংরক্ষণ বাটন (Stage 4-এর সব নতুন ফিল্ডসহ Validation)
     if st.button(
         "✅ Submit & Save Complete Research Data (Stages 1–12)",
         type="primary",
@@ -638,17 +729,21 @@ with tab_main:
           need_q2_type,
           need_q3_depth,
           need_q4_problem,
-          pref_simple,
-          pref_summary,
-          pref_visual,
+          pref_doc_type,
+          pref_language,
+          pref_reading_style,
+          pref_info_format,
+          pref_doc_length,
+          pref_presentation,
+          all(sec_c_responses),
           satisfaction_opt,
       ]
 
       if not all(required_fields):
         st.error(
             "❌ সবকটি বাধ্যতামূলক প্রশ্ন (Section A, Stage 2, Section B, Stage"
-            " 4 এবং 11) সিলেক্ট করা হয়নি। অনুগ্রহ করে সব অপশন ক্লিক করে পূরণ"
-            " করুন।"
+            " 4 Section C এবং Stage 11) সিলেক্ট করা হয়নি। অনুগ্রহ করে সব অপশন"
+            " ক্লিক করে পূরণ করুন।"
         )
       else:
         total_time_min = round(
@@ -678,9 +773,18 @@ with tab_main:
             "3_Q2_Preferred_Info_Type": need_q2_type,
             "3_Q3_Required_Depth": need_q3_depth,
             "3_Q4_Main_Search_Problem": need_q4_problem,
-            "4_Pref_Simple": int(pref_simple.split(" - ")[0]),
-            "4_Pref_Summary": int(pref_summary.split(" - ")[0]),
-            "4_Pref_Visual": int(pref_visual.split(" - ")[0]),
+            "4_Pref_Document_Type": pref_doc_type,
+            "4_Pref_Language": pref_language,
+            "4_Pref_Reading_Style": pref_reading_style,
+            "4_Pref_Information_Format": pref_info_format,
+            "4_Pref_Document_Length": pref_doc_length,
+            "4_Pref_Presentation": pref_presentation,
+            "4_SecC_Q1_Simple_Lang": sec_c_scores[0],
+            "4_SecC_Q2_Short_Summary": sec_c_scores[1],
+            "4_SecC_Q3_Research_Article": sec_c_scores[2],
+            "4_SecC_Q4_With_Examples": sec_c_scores[3],
+            "4_SecC_Q5_Diagram_Table": sec_c_scores[4],
+            "4_SecC_Q6_Personalized_Results": sec_c_scores[5],
             "5_Total_Queries": len(st.session_state.queries_executed),
             "5_Selected_Docs": ",".join(set(st.session_state.clicked_docs)),
             "5_Selected_Docs_Count": len(set(st.session_state.clicked_docs)),
@@ -699,7 +803,7 @@ with tab_main:
         )
 
 # ==============================================================================
-# TAB 2: STAGE 9 - DELAYED RETENTION TEST (Unique Keys Added)
+# TAB 2: STAGE 9 - DELAYED RETENTION TEST
 # ==============================================================================
 with tab_retention:
   st.subheader("9️⃣ Delayed Retention Test (৭ দিন পর পূরণীয়)")
