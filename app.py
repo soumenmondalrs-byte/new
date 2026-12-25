@@ -46,7 +46,6 @@ def load_local_documents(filepath):
       else standardized["Title"]
   )
 
-  # Complexity কলাম ম্যাপ করা (1/2/3 অথবা Beginner/Intermediate/Advanced)
   if "complexity" in col_map:
     raw_comp = df[col_map["complexity"]].astype(str).str.strip().str.lower()
     comp_dict = {
@@ -64,7 +63,6 @@ def load_local_documents(filepath):
   else:
     standardized["Complexity"] = "Intermediate"
 
-  # Simplified / Beginner Summary ম্যাপ করা
   sum_col = (
       col_map.get("beginner_summary")
       or col_map.get("simplified_summary")
@@ -143,103 +141,189 @@ tab_main, tab_retention, tab_admin = st.tabs([
 # TAB 1: MAIN EXPERIMENT (Stages 1–8 & 10–12)
 # ==============================================================================
 with tab_main:
-  col_left, col_right = st.columns([1.05, 1.45])
+  col_left, col_right = st.columns([1.15, 1.35])
 
   with col_left:
     # ------------------------------------------
-    # Stage 1: Questionnaire – Section A: User Background (7 Questions)
+    # Stage 1: Questionnaire – Section A: User Background (কোনোটিই অটো-সিলেক্ট থাকবে না)
     # ------------------------------------------
     st.subheader("1️⃣ Questionnaire – Section A: User Background")
-    user_id = st.text_input("Participant User ID (যেমন: U01)", value="U01")
+    user_id = st.text_input(
+        "Participant User ID (যেমন: U01)", placeholder="Enter User ID..."
+    )
     group = st.selectbox(
         "Assigned Experiment Group",
         ["Group A (Traditional IR)", "Group B (Personalized IR)"],
+        index=None,
+        placeholder="Select Group...",
     )
 
     edu_level = st.selectbox(
         "1. Educational Qualification",
         ["UG", "PG", "Research Scholar", "Professional"],
+        index=None,
+        placeholder="Select Educational Qualification...",
     )
     subject = st.selectbox(
         "2. Subject Specialization",
         ["Science", "Arts", "Commerce", "Social Science"],
+        index=None,
+        placeholder="Select Subject Specialization...",
     )
     age_group = st.selectbox(
         "3. Age Group",
         ["18–25", "26–35", "36–45", "Above 45"],
+        index=None,
+        placeholder="Select Age Group...",
     )
     internet_usage = st.radio(
         "4. Internet Usage",
         ["Daily", "Weekly", "Occasionally"],
+        index=None,
         horizontal=True,
     )
     ir_exp = st.radio(
         "5. Search Engine Experience",
         ["Beginner", "Intermediate", "Advanced"],
+        index=None,
         horizontal=True,
     )
     acad_db_usage = st.radio(
         "6. Academic Database Usage",
         ["Never", "Occasionally", "Frequently"],
+        index=None,
         horizontal=True,
     )
     dig_lib_usage = st.radio(
         "7. Digital Library Usage",
         ["Yes", "No"],
+        index=None,
         horizontal=True,
     )
 
     st.markdown("---")
 
     # ------------------------------------------
-    # Stage 2: Knowledge Level (Pre-Test -> User Modelling)
+    # Stage 2: User Knowledge Level Measurement (Method A + Method B)
     # ------------------------------------------
-    st.subheader("2️⃣ Pre-Test Knowledge Level (User Modelling)")
+    st.subheader("2️⃣ User Knowledge Level Measurement")
+    st.markdown(
+        "**Method A: Self-Assessment Questionnaire (বিষয়: Artificial"
+        " Intelligence in Library Services)**"
+    )
+    st.caption(
+        "১–৫ স্কেলে মূল্যায়ন করুন: 1 = No Knowledge | 2 = Basic | 3 = Moderate"
+        " | 4 = Good | 5 = Expert"
+    )
+
+    scale_options = [
+        "1 - No Knowledge",
+        "2 - Basic Knowledge",
+        "3 - Moderate Knowledge",
+        "4 - Good Knowledge",
+        "5 - Expert Knowledge",
+    ]
+
+    sa_1 = st.radio(
+        "1. আপনি Artificial Intelligence সম্পর্কে কতটা জানেন?",
+        scale_options,
+        index=None,
+    )
+    sa_2 = st.radio(
+        "2. Library Services-এ AI-এর ব্যবহার সম্পর্কে আপনার ধারণা কী?",
+        scale_options,
+        index=None,
+    )
+    sa_3 = st.radio(
+        "3. AI-based Information Retrieval System ব্যবহার করেছেন কি?",
+        scale_options,
+        index=None,
+    )
+    sa_4 = st.radio(
+        "4. AI Recommendation System সম্পর্কে জানেন কি?",
+        scale_options,
+        index=None,
+    )
+    sa_5 = st.radio(
+        "5. AI এবং Machine Learning-এর মধ্যে পার্থক্য বুঝতে পারেন কি?",
+        scale_options,
+        index=None,
+    )
+
+    # Self-Assessment Score গণনা (১-৫ স্কেল)
+    sa_responses = [sa_1, sa_2, sa_3, sa_4, sa_5]
+    if all(sa_responses):
+      sa_scores = [int(r.split(" - ")[0]) for r in sa_responses]
+      sa_mean = round(sum(sa_scores) / 5, 2)
+      sa_pct = round((sum(sa_scores) / 25) * 100, 1)
+    else:
+      sa_scores = [0, 0, 0, 0, 0]
+      sa_mean = 0.0
+      sa_pct = 0.0
+
+    st.markdown("**Method B: Objective Knowledge Test (প্রকৃত জ্ঞান পরিমাপ)**")
     q1 = st.radio(
-        "Q1. Information Retrieval (IR)-এর প্রধান কাজ কী?",
+        "Q1. Artificial Intelligence-এর প্রধান উদ্দেশ্য কী?",
         [
-            "Hardware Repair",
-            "Information Search & Retrieval",
-            "File Printing",
+            "Data Storage",
+            "Human-like Intelligent Tasks সম্পাদন",
+            "Printing",
+            "File Management",
         ],
-        index=1,
+        index=None,
     )
     q2 = st.radio(
-        "Q2. User Modelling কেন ব্যবহার করা হয়?",
+        "Q2. Information Retrieval System-এর প্রধান কাজ কী?",
         [
-            "সবাইকে একই ফলাফল দেখাতে",
-            "ব্যবহারকারীর জ্ঞান ও চাহিদা অনুযায়ী তথ্য সাজাতে",
-            "ডেটা মুছে ফেলতে",
+            "Information Search and Retrieval",
+            "Hardware Repair",
+            "Operating System Installation",
+            "Data Entry",
         ],
-        index=1,
+        index=None,
     )
     q3 = st.radio(
-        "Q3. Information Assimilation বলতে কী বোঝায়?",
+        "Q3. Personalization-এর মূল উদ্দেশ্য কী?",
         [
-            "শুধু ডকুমেন্ট ডাউনলোড",
-            "তথ্য বোঝা, মনে রাখা ও বাস্তব ক্ষেত্রে প্রয়োগ করা",
-            "সার্ভার বন্ধ করা",
+            "সব ব্যবহারকারীকে একই তথ্য দেওয়া",
+            "ব্যবহারকারীর প্রয়োজন অনুযায়ী তথ্য প্রদান",
+            "শুধু Document Storage",
+            "Network Management",
         ],
-        index=1,
+        index=None,
     )
 
-    k_score = sum([
-        q1 == "Information Search & Retrieval",
-        q2 == "ব্যবহারকারীর জ্ঞান ও চাহিদা অনুযায়ী তথ্য সাজাতে",
-        q3 == "তথ্য বোঝা, মনে রাখা ও বাস্তব ক্ষেত্রে প্রয়োগ করা",
-    ])
-    knowledge_pct = round((k_score / 3) * 100, 1)
+    # Objective Knowledge Score ও User Model Level নির্ধারণ
+    obj_answers = [q1, q2, q3]
+    if all(obj_answers):
+      k_score = sum([
+          q1 == "Human-like Intelligent Tasks সম্পাদন",
+          q2 == "Information Search and Retrieval",
+          q3 == "ব্যবহারকারীর প্রয়োজন অনুযায়ী তথ্য প্রদান",
+      ])
+      knowledge_pct = round((k_score / 3) * 100, 1)
 
-    if knowledge_pct < 40:
-      user_model_level = "Beginner"
-    elif knowledge_pct < 70:
-      user_model_level = "Intermediate"
+      if knowledge_pct < 40:
+        user_model_level = "Beginner"
+      elif knowledge_pct < 70:
+        user_model_level = "Intermediate"
+      else:
+        user_model_level = "Advanced"
+
+      st.success(
+          f"🧠 **User Model Classified:** `{user_model_level}` | Self-Assessment"
+          f" Avg: `{sa_mean}/5` ({sa_pct}%) | Objective Test Score:"
+          f" `{knowledge_pct}%`"
+      )
     else:
-      user_model_level = "Advanced"
+      knowledge_pct = 0.0
+      user_model_level = "Intermediate"
+      st.warning(
+          "⚠️ অনুগ্রহ করে Stage 2-এর সবকটি প্রশ্নের উত্তর সিলেক্ট করুন, তবেই আপনার"
+          " সঠিক User Model তৈরি হবে।"
+      )
 
-    st.info(
-        f"🧠 Detected User Model: **{user_model_level}** ({knowledge_pct}%)"
-    )
+    st.markdown("---")
 
     # ------------------------------------------
     # Stage 3: Information Needs
@@ -248,24 +332,44 @@ with tab_main:
     info_need = st.selectbox(
         "Primary Search Purpose",
         ["Learning Need", "Research Need", "Professional Need"],
+        index=None,
+        placeholder="Select Search Purpose...",
     )
     detail_level = st.selectbox(
         "Required Information Depth",
         ["Short Summary", "Moderate Explanation", "Full Research Details"],
+        index=None,
+        placeholder="Select Required Depth...",
     )
 
     # ------------------------------------------
-    # Stage 4: User Preferences (Likert Scale)
+    # Stage 4: User Preferences (Likert Scale 1-5)
     # ------------------------------------------
-    st.subheader("4️⃣ User Preferences (Likert 1–5)")
-    pref_simple = st.slider(
-        "আমি সহজ ভাষায় লেখা সারসংক্ষেপ পছন্দ করি", 1, 5, 4
+    st.subheader("4️⃣ User Preferences (Likert Scale 1–5)")
+    likert_opts = [
+        "1 - Strongly Disagree",
+        "2 - Disagree",
+        "3 - Neutral",
+        "4 - Agree",
+        "5 - Strongly Agree",
+    ]
+    pref_simple = st.radio(
+        "1. আমি সহজ ভাষায় লেখা Information পছন্দ করি।",
+        likert_opts,
+        index=None,
+        horizontal=True,
     )
-    pref_summary = st.slider(
-        "মূল Abstract-এর আগে Simplified Summary দেখতে চাই", 1, 5, 5
+    pref_summary = st.radio(
+        "2. Search Results-এর আগে একটি Short Summary পেতে চাই।",
+        likert_opts,
+        index=None,
+        horizontal=True,
     )
-    pref_visual = st.slider(
-        "Key Findings ও Methodology আলাদাভাবে দেখলে বুঝতে সুবিধা হয়", 1, 5, 4
+    pref_visual = st.radio(
+        "3. Key Findings ও Methodology আলাদাভাবে থাকলে বুঝতে সুবিধা হয়।",
+        likert_opts,
+        index=None,
+        horizontal=True,
     )
 
   with col_right:
@@ -275,98 +379,107 @@ with tab_main:
     st.subheader("5️⃣ & 7️⃣ SmartLib Search Engine (20 PDF Knowledge Base)")
     query = st.text_input(
         "আপনার অনুসন্ধান বিষয় লিখুন (Search Query):",
-        placeholder="যেমন: personalization, user model, library, retrieval...",
+        placeholder="যেমন: artificial intelligence, library, personalization...",
     )
 
-    if st.button("🔍 Search Documents") and query:
-      t0 = time.time()
-      st.session_state.queries_executed.append(query)
-
-      vectorizer = TfidfVectorizer(stop_words="english")
-      tfidf_matrix = vectorizer.fit_transform(docs_df["Search_Corpus"])
-      query_vec = vectorizer.transform([query])
-      sim_scores = cosine_similarity(query_vec, tfidf_matrix).flatten()
-
-      results_df = docs_df.copy()
-      results_df["Base_Score"] = sim_scores
-
-      if group == "Group B (Personalized IR)":
-        level_boost = results_df["Complexity"].apply(
-            lambda c: 0.35 if c == user_model_level else 0.0
+    if st.button("🔍 Search Documents"):
+      if not group or not all(obj_answers):
+        st.error(
+            "⚠️ সার্চ করার আগে বাম পাশের Assigned Experiment Group এবং Stage"
+            " 2-এর প্রশ্নগুলো পূরণ করুন।"
         )
-        results_df["Final_Score"] = results_df["Base_Score"] + level_boost
+      elif not query.strip():
+        st.warning("⚠️ অনুগ্রহ করে একটি Search Query লিখুন।")
       else:
-        results_df["Final_Score"] = results_df["Base_Score"]
+        t0 = time.time()
+        st.session_state.queries_executed.append(query)
 
-      top_results = results_df.sort_values(
-          by="Final_Score", ascending=False
-      ).head(5)
+        vectorizer = TfidfVectorizer(stop_words="english")
+        tfidf_matrix = vectorizer.fit_transform(docs_df["Search_Corpus"])
+        query_vec = vectorizer.transform([query])
+        sim_scores = cosine_similarity(query_vec, tfidf_matrix).flatten()
 
-      response_time_ms = round((time.time() - t0) * 1000, 2)
-      relevant_hits = sum(top_results["Base_Score"] > 0.05)
-      precision_at_5 = round(relevant_hits / 5, 2)
+        results_df = docs_df.copy()
+        results_df["Base_Score"] = sim_scores
 
-      append_to_csv(
-          SEARCH_LOG_FILE,
-          {
-              "User_ID": user_id,
-              "Group": group,
-              "User_Model_Level": user_model_level,
-              "Timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-              "Query": query,
-              "System_Response_ms": response_time_ms,
-              "Precision_at_5": precision_at_5,
-              "Top_Doc_ID": top_results.iloc[0]["Doc_ID"],
-              "Top_Doc_Title": top_results.iloc[0]["Title"],
-          },
-      )
+        if group == "Group B (Personalized IR)":
+          level_boost = results_df["Complexity"].apply(
+              lambda c: 0.35 if c == user_model_level else 0.0
+          )
+          results_df["Final_Score"] = results_df["Base_Score"] + level_boost
+        else:
+          results_df["Final_Score"] = results_df["Base_Score"]
 
-      st.caption(
-          f"⚙️ System Performance Log: Response = {response_time_ms} ms |"
-          f" Precision@5 = {precision_at_5} | Mode = {group}"
-      )
+        top_results = results_df.sort_values(
+            by="Final_Score", ascending=False
+        ).head(5)
 
-      for idx, row in top_results.iterrows():
-        with st.expander(
-            f"📄 [{row['Doc_ID']}] {row['Title']}  |  Level: {row['Complexity']}"
-        ):
-          st.write(f"**Authors:** {row['Authors']}")
+        response_time_ms = round((time.time() - t0) * 1000, 2)
+        relevant_hits = sum(top_results["Base_Score"] > 0.05)
+        precision_at_5 = round(relevant_hits / 5, 2)
 
-          if group == "Group B (Personalized IR)":
-            st.success(
-                f"💡 **Personalized Simplified Summary ({user_model_level} Aid):**"
-                f" {row['Summary']}"
-            )
-            if row["Key_Findings"]:
-              st.info(f"🎯 **Key Findings:** {row['Key_Findings']}")
-            if row["Methodology"] and user_model_level in [
-                "Intermediate",
-                "Advanced",
-            ]:
-              st.write(f"🔬 **Methodology:** {row['Methodology']}")
-            with st.popover("📖 Read Full Original Abstract"):
-              st.write(row["Abstract"])
-          else:
-            st.write(f"**Abstract:** {row['Abstract']}")
+        append_to_csv(
+            SEARCH_LOG_FILE,
+            {
+                "User_ID": user_id,
+                "Group": group,
+                "User_Model_Level": user_model_level,
+                "Timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "Query": query,
+                "System_Response_ms": response_time_ms,
+                "Precision_at_5": precision_at_5,
+                "Top_Doc_ID": top_results.iloc[0]["Doc_ID"],
+                "Top_Doc_Title": top_results.iloc[0]["Title"],
+            },
+        )
 
-          if st.button(
-              f"✅ Select & Read Document ({row['Doc_ID']})",
-              key=f"sel_{row['Doc_ID']}_{len(st.session_state.queries_executed)}",
+        st.caption(
+            f"⚙️ System Performance Log: Response = {response_time_ms} ms |"
+            f" Precision@5 = {precision_at_5} | Mode = {group}"
+        )
+
+        for idx, row in top_results.iterrows():
+          with st.expander(
+              f"📄 [{row['Doc_ID']}] {row['Title']}  |  Level:"
+              f" {row['Complexity']}"
           ):
-            st.session_state.clicked_docs.append(row["Doc_ID"])
-            st.toast(f"Document {row['Doc_ID']} logged in Search Behaviour!")
+            st.write(f"**Authors:** {row['Authors']}")
+
+            if group == "Group B (Personalized IR)":
+              st.success(
+                  f"💡 **Personalized Simplified Summary ({user_model_level}"
+                  f" Aid):** {row['Summary']}"
+              )
+              if row["Key_Findings"]:
+                st.info(f"🎯 **Key Findings:** {row['Key_Findings']}")
+              if row["Methodology"] and user_model_level in [
+                  "Intermediate",
+                  "Advanced",
+              ]:
+                st.write(f"🔬 **Methodology:** {row['Methodology']}")
+              with st.popover("📖 Read Full Original Abstract"):
+                st.write(row["Abstract"])
+            else:
+              st.write(f"**Abstract:** {row['Abstract']}")
+
+            if st.button(
+                f"✅ Select & Read Document ({row['Doc_ID']})",
+                key=f"sel_{row['Doc_ID']}_{len(st.session_state.queries_executed)}",
+            ):
+              st.session_state.clicked_docs.append(row["Doc_ID"])
+              st.toast(f"Document {row['Doc_ID']} logged in Search Behaviour!")
 
     st.markdown("---")
 
-    # Stage 6: Existing IR Features Checklist
+    # Stage 6: Existing IR Features Checklist (ডিফল্ট আনচেকড রাখা হয়েছে)
     st.subheader("6️⃣ Existing IR Features Evaluation (Checklist)")
     c1, c2 = st.columns(2)
     with c1:
-      f1 = st.checkbox("Keyword Search কার্যকর ছিল", value=True)
-      f2 = st.checkbox("Relevance Ranking সঠিক ছিল", value=True)
+      f1 = st.checkbox("Keyword Search কার্যকর ছিল", value=False)
+      f2 = st.checkbox("Relevance Ranking সঠিক ছিল", value=False)
     with c2:
-      f3 = st.checkbox("Summary উপস্থাপনা সহজবোধ্য ছিল", value=True)
-      f4 = st.checkbox("তথ্য খুঁজে পেতে কম সময় লেগেছে", value=True)
+      f3 = st.checkbox("Summary উপস্থাপনা সহজবোধ্য ছিল", value=False)
+      f4 = st.checkbox("তথ্য খুঁজে পেতে কম সময় লেগেছে", value=False)
     ir_feature_score = sum([f1, f2, f3, f4])
 
     # Stage 8 & 10: Understanding & Application Tests
@@ -375,95 +488,157 @@ with tab_main:
         "8️⃣ Understanding (Comprehension Test): পঠিত PDF ডকুমেন্টগুলোর মূল"
         " বক্তব্য নিজের ভাষায় লিখুন:"
     )
-    understanding_score = st.slider(
-        "Understanding Score (Evaluated 0–20)", 0, 20, 15
+    understanding_score = st.number_input(
+        "Understanding Score (Evaluated 0–20)",
+        min_value=0.0,
+        max_value=20.0,
+        value=None,
+        placeholder="0 - 20",
     )
 
     application_ans = st.text_area(
         "🔟 Application (Practical Test): বাস্তব গ্রন্থাগার পরিষেবায় এই"
         " জ্ঞান কীভাবে প্রয়োগ করবেন?"
     )
-    application_score = st.slider(
-        "Application Score (Evaluated 0–10)", 0, 10, 8
+    application_score = st.number_input(
+        "Application Score (Evaluated 0–10)",
+        min_value=0.0,
+        max_value=10.0,
+        value=None,
+        placeholder="0 - 10",
     )
 
     # Stage 11 & 12: Satisfaction & User Opinions
     st.subheader("1️⃣1️⃣ & 1️⃣2️⃣ User Experience & Interview Feedback")
-    satisfaction_score = st.slider(
-        "11. Overall Satisfaction (1 = Very Low, 5 = Very High)", 1, 5, 4
+    satisfaction_opt = st.radio(
+        "11. Overall System Satisfaction (1–5)",
+        [
+            "1 - Very Dissatisfied",
+            "2 - Dissatisfied",
+            "3 - Neutral",
+            "4 - Satisfied",
+            "5 - Very Satisfied",
+        ],
+        index=None,
+        horizontal=True,
     )
     interview_opinion = st.text_area(
         "12. User Opinions (Qualitative Feedback): সিস্টেমটি ব্যবহারের"
         " অভিজ্ঞতা ও পরামর্শ লিখুন:"
     )
 
-    # চূড়ান্ত সংরক্ষণ বাটন (Section A-এর সব ৭টি কলামসহ)
+    # চূড়ান্ত সংরক্ষণ বাটন (Validation সহ)
     if st.button(
         "✅ Submit & Save Complete Research Data (Stages 1–12)", type="primary"
     ):
-      total_time_min = round(
-          (time.time() - st.session_state.session_start) / 60, 2
-      )
-      master_record = {
-          "User_ID": user_id,
-          "Group": group,
-          "1_Educational_Qualification": edu_level,
-          "1_Subject_Specialization": subject,
-          "1_Age_Group": age_group,
-          "1_Internet_Usage": internet_usage,
-          "1_Search_Engine_Experience": ir_exp,
-          "1_Academic_Database_Usage": acad_db_usage,
-          "1_Digital_Library_Usage": dig_lib_usage,
-          "2_Pre_Knowledge_Pct": knowledge_pct,
-          "2_User_Model_Level": user_model_level,
-          "3_Information_Need": info_need,
-          "3_Required_Depth": detail_level,
-          "4_Pref_Simple": pref_simple,
-          "4_Pref_Summary": pref_summary,
-          "4_Pref_Visual": pref_visual,
-          "5_Total_Queries": len(st.session_state.queries_executed),
-          "5_Selected_Docs": ",".join(set(st.session_state.clicked_docs)),
-          "5_Selected_Docs_Count": len(set(st.session_state.clicked_docs)),
-          "5_Total_Time_Min": total_time_min,
-          "6_IR_Features_Score": ir_feature_score,
-          "8_Understanding_Text": understanding_ans,
-          "8_Understanding_Score": understanding_score,
-          "10_Application_Text": application_ans,
-          "10_Application_Score": application_score,
-          "11_Satisfaction_Score": satisfaction_score,
-          "12_Interview_Opinion": interview_opinion,
-      }
-      append_to_csv(MASTER_FILE, master_record)
-      st.success(
-          f"🎉 {user_id}-এর সম্পূর্ণ ডেটা '{MASTER_FILE}' ফাইলে সংরক্ষিত হয়েছে!"
-      )
+      required_fields = [
+          user_id,
+          group,
+          edu_level,
+          subject,
+          age_group,
+          internet_usage,
+          ir_exp,
+          acad_db_usage,
+          dig_lib_usage,
+          all(sa_responses),
+          all(obj_answers),
+          info_need,
+          detail_level,
+          pref_simple,
+          pref_summary,
+          pref_visual,
+          satisfaction_opt,
+      ]
+
+      if not all(required_fields):
+        st.error(
+            "❌ সবকটি বাধ্যতামূলক প্রশ্ন (Section A, Stage 2, 3, 4 এবং 11)"
+            " সিলেক্ট করা হয়নি। অনুগ্রহ করে সব অপশন ক্লিক করে পূরণ করুন।"
+        )
+      else:
+        total_time_min = round(
+            (time.time() - st.session_state.session_start) / 60, 2
+        )
+        master_record = {
+            "User_ID": user_id,
+            "Group": group,
+            "1_Educational_Qualification": edu_level,
+            "1_Subject_Specialization": subject,
+            "1_Age_Group": age_group,
+            "1_Internet_Usage": internet_usage,
+            "1_Search_Engine_Experience": ir_exp,
+            "1_Academic_Database_Usage": acad_db_usage,
+            "1_Digital_Library_Usage": dig_lib_usage,
+            "2_SA_Q1_AI_General": sa_scores[0],
+            "2_SA_Q2_AI_Library": sa_scores[1],
+            "2_SA_Q3_AI_IR_Usage": sa_scores[2],
+            "2_SA_Q4_AI_Recommender": sa_scores[3],
+            "2_SA_Q5_AI_vs_ML": sa_scores[4],
+            "2_Self_Assessment_Mean": sa_mean,
+            "2_Self_Assessment_Pct": sa_pct,
+            "2_Objective_Knowledge_Pct": knowledge_pct,
+            "2_User_Model_Level": user_model_level,
+            "3_Information_Need": info_need,
+            "3_Required_Depth": detail_level,
+            "4_Pref_Simple": int(pref_simple.split(" - ")[0]),
+            "4_Pref_Summary": int(pref_summary.split(" - ")[0]),
+            "4_Pref_Visual": int(pref_visual.split(" - ")[0]),
+            "5_Total_Queries": len(st.session_state.queries_executed),
+            "5_Selected_Docs": ",".join(set(st.session_state.clicked_docs)),
+            "5_Selected_Docs_Count": len(set(st.session_state.clicked_docs)),
+            "5_Total_Time_Min": total_time_min,
+            "6_IR_Features_Score": ir_feature_score,
+            "8_Understanding_Text": understanding_ans,
+            "8_Understanding_Score": understanding_score or 0.0,
+            "10_Application_Text": application_ans,
+            "10_Application_Score": application_score or 0.0,
+            "11_Satisfaction_Score": int(satisfaction_opt.split(" - ")[0]),
+            "12_Interview_Opinion": interview_opinion,
+        }
+        append_to_csv(MASTER_FILE, master_record)
+        st.success(
+            f"🎉 {user_id}-এর সম্পূর্ণ ডেটা '{MASTER_FILE}' ফাইলে সংরক্ষিত হয়েছে!"
+        )
 
 # ==============================================================================
 # TAB 2: STAGE 9 - DELAYED RETENTION TEST
 # ==============================================================================
 with tab_retention:
   st.subheader("9️⃣ Delayed Retention Test (৭ দিন পর পূরণীয়)")
-  ret_user_id = st.text_input("Participant User ID (যেমন: U01)", value="U01")
+  ret_user_id = st.text_input(
+      "Participant User ID (যেমন: U01)", placeholder="Enter User ID..."
+  )
   days_gap = st.number_input("মূল পরীক্ষার পর কত দিন অতিবাহিত হয়েছে?", 1, 30, 7)
   recall_ans = st.text_area(
       "গত সপ্তাহে পঠিত PDF ডকুমেন্টগুলোর প্রধান ফলাফল ও ধারণা স্মৃতি থেকে লিখুন:"
   )
-  retention_score = st.slider("Retention Score (0–20)", 0, 20, 14)
+  retention_score = st.number_input(
+      "Retention Score (0–20)",
+      min_value=0.0,
+      max_value=20.0,
+      value=None,
+      placeholder="0 - 20",
+  )
 
   if st.button("💾 Save Retention Data"):
-    append_to_csv(
-        RETENTION_FILE,
-        {
-            "User_ID": ret_user_id,
-            "Days_After_Test": days_gap,
-            "Recall_Response": recall_ans,
-            "9_Retention_Score": retention_score,
-            "Timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        },
-    )
-    st.success(
-        f"✅ {ret_user_id}-এর Retention ডেটা '{RETENTION_FILE}'-এ সংরক্ষিত হয়েছে!"
-    )
+    if not ret_user_id:
+      st.error("⚠️ অনুগ্রহ করে Participant User ID লিখুন।")
+    else:
+      append_to_csv(
+          RETENTION_FILE,
+          {
+              "User_ID": ret_user_id,
+              "Days_After_Test": days_gap,
+              "Recall_Response": recall_ans,
+              "9_Retention_Score": retention_score or 0.0,
+              "Timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+          },
+      )
+      st.success(
+          f"✅ {ret_user_id}-এর Retention ডেটা '{RETENTION_FILE}'-এ সংরক্ষিত"
+          " হয়েছে!"
+      )
 
 # ==============================================================================
 # TAB 3: RESEARCHER DASHBOARD & EXPORT
