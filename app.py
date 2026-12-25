@@ -45,7 +45,7 @@ def load_local_documents(filepath):
   if not os.path.exists(filepath):
     return pd.DataFrame()
 
-  df = pd.read_csv(filepath)
+  df = pd.read_csv(filepath, on_bad_lines="skip")
   col_map = {c.lower().strip(): c for c in df.columns}
 
   standardized = pd.DataFrame()
@@ -118,10 +118,26 @@ def load_local_documents(filepath):
   return standardized
 
 
+def safe_read_csv(filename):
+  """পুরনো বা অমিল কলামযুক্ত CSV ফাইল নিরাপদে পড়ে, যাতে ParserError না হয়"""
+  if not os.path.exists(filename):
+    return pd.DataFrame()
+  try:
+    return pd.read_csv(filename, on_bad_lines="skip")
+  except Exception:
+    return pd.DataFrame()
+
+
 def append_to_csv(filename, data_dict):
-  df = pd.DataFrame([data_dict])
-  header = not os.path.exists(filename)
-  df.to_csv(filename, mode="a", header=header, index=False, encoding="utf-8-sig")
+  """নতুন ও পুরনো কলাম স্বয়ংক্রিয়ভাবে মিলিয়ে (Schema-Safe) CSV সেভ করে"""
+  new_df = pd.DataFrame([data_dict])
+  if os.path.exists(filename):
+    old_df = safe_read_csv(filename)
+    if not old_df.empty:
+      combined_df = pd.concat([old_df, new_df], ignore_index=True)
+      combined_df.to_csv(filename, index=False, encoding="utf-8-sig")
+      return
+  new_df.to_csv(filename, index=False, encoding="utf-8-sig")
 
 
 def determine_personalization_strategy(
@@ -151,7 +167,7 @@ def determine_personalization_strategy(
 
 
 # ==========================================
-# Session State ইনিশিয়ালাইজেশন (Wizard Step Control)
+# Session State ইনিশিয়ালাইজেশন
 # ==========================================
 if "current_step" not in st.session_state:
   st.session_state.current_step = 1
@@ -202,7 +218,6 @@ tab_main, tab_retention, tab_admin = st.tabs([
 # TAB 1: STEP-BY-STEP MAIN EXPERIMENT
 # ==============================================================================
 with tab_main:
-  # প্রোগ্রেস ইন্ডিকেটর বার
   step = st.session_state.current_step
   st.progress(step / 3)
   s1_col, s2_col, s3_col = st.columns(3)
@@ -219,7 +234,7 @@ with tab_main:
   st.markdown("---")
 
   # ============================================================================
-  # STEP 1: STAGES 1 TO 4 (প্রথমে শুধু এই অংশটি দেখাবে)
+  # STEP 1: STAGES 1 TO 4
   # ============================================================================
   if st.session_state.current_step == 1:
     st.header("📋 Step 1: User Profiling & Preferences (Stages 1–4)")
@@ -229,7 +244,6 @@ with tab_main:
         " চালু হবে।"
     )
 
-    # Stage 1: Section A
     st.subheader("1️⃣ Questionnaire – Section A: User Background")
     st.caption(
         "🔒 Privacy Notice: আসল নাম ব্যবহার করবেন না। কেবল U01, U02, U03-এর"
@@ -308,7 +322,6 @@ with tab_main:
 
     st.markdown("---")
 
-    # Stage 2: Knowledge Level Measurement
     st.subheader("2️⃣ User Knowledge Level Measurement")
     st.markdown(
         "**Method A: Self-Assessment Questionnaire (বিষয়: Artificial"
@@ -389,7 +402,6 @@ with tab_main:
 
     st.markdown("---")
 
-    # Stage 3: Section B
     st.subheader("3️⃣ Information Need Collection (Questionnaire – Section B)")
     need_category = st.selectbox(
         "Primary Information Need Category",
@@ -456,7 +468,6 @@ with tab_main:
 
     st.markdown("---")
 
-    # Stage 4: User Preferences Collection
     st.subheader("4️⃣ User Preferences Collection")
     st.markdown("**Part A: Information Presentation Parameters**")
     p_col1, p_col2, p_col3 = st.columns(3)
@@ -568,7 +579,6 @@ with tab_main:
         sec_c_q6,
     ]
 
-    # Step 1 Submit বাটন
     if st.button(
         "✅ Submit Stages 1–4 & Generate User Model ➔",
         type="primary",
@@ -633,7 +643,6 @@ with tab_main:
         )
         sec_c_scores = [int(r.split(" - ")[0]) for r in sec_c_responses]
 
-        # Session State-এ User Profile ও Stages 1–4 ডেটা সংরক্ষণ
         st.session_state.user_profile_data = {
             "User_ID": clean_uid,
             "Group": group,
@@ -675,7 +684,6 @@ with tab_main:
             "Target_Complexity": target_complexity,
         }
 
-        # PART 3: Structured User Profile CSV-তে তাৎক্ষণিক সেভ
         append_to_csv(
             USER_PROFILE_FILE,
             {
@@ -701,7 +709,6 @@ with tab_main:
             },
         )
 
-        # পরের সেকশনে (Step 2) স্থানান্তর
         st.session_state.current_step = 2
         st.rerun()
 
@@ -722,7 +729,6 @@ with tab_main:
         f" তৈরি ও `{USER_PROFILE_FILE}` ফাইলে সংরক্ষিত হয়েছে।"
     )
 
-    # PART 3: Structured User Profile প্রদর্শন
     with st.expander(
         f"🧠 View Generated Dynamic User Model & Structured Profile ({clean_uid})",
         expanded=True,
@@ -751,7 +757,6 @@ with tab_main:
 
     st.markdown("---")
 
-    # PART 5: Assigned Academic Search Task & Timer
     st.subheader("🎯 PART 5: Assigned Academic Search Task & Timer")
     selected_task = st.selectbox(
         "আপনার নির্ধারিত Search Task নির্বাচন করুন (সময়সীমা: ১০ মিনিট):",
@@ -787,7 +792,6 @@ with tab_main:
 
     st.markdown("---")
 
-    # Stage 5 & 7: Search Behaviour & IR System
     st.subheader("5️⃣ & 7️⃣ Search Behaviour & IR System (Method A: Search Log)")
     query = st.text_input(
         "আপনার অনুসন্ধান বিষয় লিখুন (Search Query):",
@@ -1008,7 +1012,6 @@ with tab_main:
         " করে চূড়ান্ত সাবমিট করুন।"
     )
 
-    # Stage 6: Existing IR Features Checklist
     st.subheader("6️⃣ Existing IR Features Evaluation (Checklist)")
     c1, c2 = st.columns(2)
     with c1:
@@ -1027,7 +1030,6 @@ with tab_main:
 
     st.markdown("---")
 
-    # ১৩. Understanding Measurement
     st.subheader(
         "1️⃣3️⃣ Understanding Measurement (Topic: AI in Academic Libraries)"
     )
@@ -1142,7 +1144,6 @@ with tab_main:
 
     st.markdown("---")
 
-    # ১৪. Immediate Retention Measurement
     st.subheader(
         "1️⃣4️⃣ Immediate Retention Measurement (Document পড়ার পরপরই)"
     )
@@ -1172,7 +1173,6 @@ with tab_main:
 
     st.markdown("---")
 
-    # ১৫. Application Measurement
     st.subheader(
         "1️⃣5️⃣ Application Measurement (Practical Problem Solving & Rubric)"
     )
@@ -1239,7 +1239,6 @@ with tab_main:
 
     st.markdown("---")
 
-    # ১৬. User Satisfaction Measurement (Section D)
     st.subheader(
         "1️⃣6️⃣ User Satisfaction Measurement (Questionnaire – Section D)"
     )
@@ -1343,7 +1342,6 @@ with tab_main:
               "Yes" if len(st.session_state.queries_executed) > 1 else "No"
           )
 
-          # Step 1, Step 2 এবং Step 3-এর সব ডেটা একত্রিত করে Master CSV-তে সংরক্ষণ
           master_record = {
               **{
                   k: v
@@ -1444,23 +1442,24 @@ with tab_retention:
   )
 
   auto_imm_score = None
-  if ret_user_id and os.path.exists(MASTER_FILE):
-    df_m_check = pd.read_csv(MASTER_FILE)
-    matched_user = df_m_check[
-        df_m_check["User_ID"].astype(str).str.upper()
-        == ret_user_id.strip().upper()
-    ]
-    if (
-        not matched_user.empty
-        and "Part6_14_Immediate_Retention_Pct" in matched_user.columns
-    ):
-      auto_imm_score = float(
-          matched_user.iloc[-1]["Part6_14_Immediate_Retention_Pct"]
-      )
-      st.info(
-          f"🔍 Master Dataset থেকে **{ret_user_id.strip().upper()}**-এর"
-          f" Immediate Retention Score পাওয়া গেছে: **`{auto_imm_score}%`**"
-      )
+  if ret_user_id:
+    df_m_check = safe_read_csv(MASTER_FILE)
+    if not df_m_check.empty and "User_ID" in df_m_check.columns:
+      matched_user = df_m_check[
+          df_m_check["User_ID"].astype(str).str.upper()
+          == ret_user_id.strip().upper()
+      ]
+      if (
+          not matched_user.empty
+          and "Part6_14_Immediate_Retention_Pct" in matched_user.columns
+      ):
+        auto_imm_score = float(
+            matched_user.iloc[-1]["Part6_14_Immediate_Retention_Pct"]
+        )
+        st.info(
+            f"🔍 Master Dataset থেকে **{ret_user_id.strip().upper()}**-এর"
+            f" Immediate Retention Score পাওয়া গেছে: **`{auto_imm_score}%`**"
+        )
 
   imm_score_input = st.number_input(
       "Immediate Retention Score (%)",
@@ -1524,7 +1523,7 @@ with tab_retention:
       )
 
 # ==============================================================================
-# TAB 3: RESEARCHER DASHBOARD & EXPORT
+# TAB 3: RESEARCHER DASHBOARD & EXPORT (ParserError-Free)
 # ==============================================================================
 with tab_admin:
   st.subheader("📥 Download Collected Research CSV Files")
@@ -1535,8 +1534,8 @@ with tab_admin:
       ("Stage 5: Search Behaviour Logs (Method A)", SEARCH_LOG_FILE),
       ("PART 6 (14): Delayed Retention & Rate Data", RETENTION_FILE),
   ]:
-    if os.path.exists(fname):
-      df_temp = pd.read_csv(fname)
+    df_temp = safe_read_csv(fname)
+    if not df_temp.empty:
       st.write(f"**{label}** — মোট রেকর্ড: {len(df_temp)}")
       st.dataframe(df_temp.tail(5), use_container_width=True)
       st.download_button(
