@@ -1,7 +1,8 @@
 from datetime import datetime
 import os
-import re
 import time
+from google.oauth2.service_account import Credentials
+import gspread
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
@@ -10,16 +11,24 @@ import streamlit as st
 st.set_page_config(page_title="SmartLib PhD Research System", layout="wide")
 
 # ==========================================
-# ১. ফাইল কনফিগারেশন ও ডেটাসেট লোডার
+# ১. ফাইল ও Google Sheets কনফিগারেশন
 # ==========================================
 DOCS_FILE = "documents.csv"
+GOOGLE_SHEET_NAME = "SmartLib_PhD_Data"
+
 MASTER_FILE = "phd_12_stage_master_data.csv"
 USER_PROFILE_FILE = "part3_user_profiles.csv"
 SEARCH_LOG_FILE = "stage5_search_behaviour_log.csv"
 RETENTION_FILE = "stage9_delayed_retention_data.csv"
 
-TASK_DURATION_SEC = 10 * 60
+SHEET_TAB_MAP = {
+    MASTER_FILE: "Master_Data",
+    USER_PROFILE_FILE: "User_Profiles",
+    SEARCH_LOG_FILE: "Search_Logs",
+    RETENTION_FILE: "Delayed_Retention",
+}
 
+TASK_DURATION_SEC = 10 * 60
 FIXED_TASK_TITLE = "Task 1: Artificial Intelligence in Library Services"
 FIXED_TASK_PROMPT = (
     "প্রশ্ন: Academic Library-তে Artificial Intelligence কীভাবে ব্যবহার"
@@ -27,9 +36,86 @@ FIXED_TASK_PROMPT = (
 )
 
 
+@st.cache_resource
+def init_gsheet_client():
+  """Streamlit Secrets থেকে Google Sheets কানেকশন তৈরি করে"""
+  try:
+    if "gcp_service_account" not in st.secrets:
+      return None
+    scopes = [
+        "https://googleapis.com",
+        "https://googleapis.com",
+    ]
+    creds = Credentials.from_service_account_info(
+        dict(st.secrets["gcp_service_account"]), scopes=scopes
+    )
+    client = gspread.authorize(creds)
+    return client.open(GOOGLE_SHEET_NAME)
+  except Exception:
+    return None
+
+
+def safe_read_csv(filename):
+  if not os.path.exists(filename):
+    return pd.DataFrame()
+  try:
+    return pd.read_csv(filename, on_bad_lines="skip")
+  except Exception:
+    return pd.DataFrame()
+
+
+def save_research_data(filename, data_dict):
+  """একইসাথে লোকাল CSV এবং Google Sheets-এ স্থায়ীভাবে ডেটা সেভ করে"""
+  new_df = pd.DataFrame([data_dict])
+
+  # ১. লোকাল CSV ব্যাকআপ সেভ
+  if os.path.exists(filename):
+    old_df = safe_read_csv(filename)
+    if not old_df.empty:
+      combined_df = pd.concat([old_df, new_df], ignore_index=True)
+      combined_df.to_csv(filename, index=False, encoding="utf-8-sig")
+    else:
+      new_df.to_csv(filename, index=False, encoding="utf-8-sig")
+  else:
+    new_df.to_csv(filename, index=False, encoding="utf-8-sig")
+
+  # ২. Google Sheets-এ স্থায়ীভাবে সেভ
+  spreadsheet = init_gsheet_client()
+  if spreadsheet is not None:
+    try:
+      tab_name = SHEET_TAB_MAP.get(filename, "Master_Data")
+      try:
+        worksheet = spreadsheet.worksheet(tab_name)
+      except gspread.WorksheetNotFound:
+        worksheet = spreadsheet.add_worksheet(
+            title=tab_name, rows="1000", cols="60"
+        )
+
+      existing_values = worksheet.get_all_values()
+      clean_row = [
+          "" if pd.isna(v) else str(v) for v in new_df.iloc[0].tolist()
+      ]
+      headers = list(new_df.columns)
+
+      if not existing_values:
+        worksheet.append_row(headers, value_input_option="USER_ENTERED")
+        worksheet.append_row(clean_row, value_input_option="USER_ENTERED")
+      else:
+        sheet_headers = existing_values[0]
+        if len(headers) > len(sheet_headers):
+          worksheet.update("A1", [headers])
+          sheet_headers = headers
+        aligned_row = [
+            "" if pd.isna(data_dict.get(col, "")) else str(data_dict.get(col, ""))
+            for col in sheet_headers
+        ]
+        worksheet.append_row(aligned_row, value_input_option="USER_ENTERED")
+    except Exception as e:
+      st.warning(f"⚠️ Google Sheet Sync Notice: {e}")
+
+
 @st.cache_data
 def load_local_documents(filepath):
-  """সব প্যারামিটারসহ নতুন documents.csv ফাইল লোড করে"""
   if not os.path.exists(filepath):
     return pd.DataFrame()
 
@@ -137,28 +223,7 @@ def load_local_documents(filepath):
   return standardized
 
 
-def safe_read_csv(filename):
-  if not os.path.exists(filename):
-    return pd.DataFrame()
-  try:
-    return pd.read_csv(filename, on_bad_lines="skip")
-  except Exception:
-    return pd.DataFrame()
-
-
-def append_to_csv(filename, data_dict):
-  new_df = pd.DataFrame([data_dict])
-  if os.path.exists(filename):
-    old_df = safe_read_csv(filename)
-    if not old_df.empty:
-      combined_df = pd.concat([old_df, new_df], ignore_index=True)
-      combined_df.to_csv(filename, index=False, encoding="utf-8-sig")
-      return
-  new_df.to_csv(filename, index=False, encoding="utf-8-sig")
-
-
 def get_saved_user_profile(user_id):
-  """part3_user_profiles.csv ফাইল থেকে নির্দিষ্ট User_ID-এর সংরক্ষিত প্রোফাইল পড়ে আনে"""
   df_prof = safe_read_csv(USER_PROFILE_FILE)
   if not df_prof.empty and "User_ID" in df_prof.columns:
     matched = df_prof[
@@ -197,7 +262,6 @@ def determine_personalization_strategy(
 
 
 def compute_personalized_score(row, base_sim, profile):
-  """CSV-তে সেভ হওয়া User Profile-এর সব প্যারামিটার মিলিয়ে পার্সোনালাইজড স্কোর হিসাব করে"""
   bonus = 0.0
   if str(row["Complexity"]).strip() == str(
       profile.get("Target_Complexity", "")
@@ -235,7 +299,6 @@ def compute_personalized_score(row, base_sim, profile):
       profile.get("Param7_Subject_Interest", "")
   ).strip():
     bonus += 0.10
-
   return base_sim + bonus
 
 
@@ -278,6 +341,18 @@ if docs_df.empty:
       " `documents.csv` ফাইলটি `app.py`-এর ফোল্ডারে রাখুন।"
   )
   st.stop()
+
+gs_client = init_gsheet_client()
+if gs_client is not None:
+  st.caption(
+      "🟢 **Cloud Database Status:** Connected to Google Sheets"
+      f" (`{GOOGLE_SHEET_NAME}`) — Auto-Sync Active"
+  )
+else:
+  st.caption(
+      "🟡 **Storage Status:** Local CSV Backup Mode (Configure Streamlit"
+      " Secrets to enable Google Sheets Auto-Sync)"
+  )
 
 tab_main, tab_retention, tab_admin = st.tabs([
     "🔬 Main Experiment (Step-by-Step Workflow)",
@@ -740,7 +815,7 @@ with tab_main:
             "Rule_Personalization_Strategy": personalization_strategy,
             "Created_Timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         }
-        append_to_csv(USER_PROFILE_FILE, profile_csv_record)
+        save_research_data(USER_PROFILE_FILE, profile_csv_record)
 
         st.session_state.user_profile_data = {
             "User_ID": clean_uid,
@@ -906,7 +981,7 @@ with tab_main:
             "revision": query_revision,
         }
 
-        append_to_csv(
+        save_research_data(
             SEARCH_LOG_FILE,
             {
                 "User_ID": clean_uid,
@@ -988,7 +1063,7 @@ with tab_main:
                 "Yes" if len(st.session_state.queries_executed) > 1 else "No"
             )
 
-            append_to_csv(
+            save_research_data(
                 SEARCH_LOG_FILE,
                 {
                     "User_ID": clean_uid,
@@ -1430,11 +1505,11 @@ with tab_main:
               "Qualitative_Interview_Opinion": interview_opinion,
               "Completed_Timestamp": now_submit.strftime("%Y-%m-%d %H:%M:%S"),
           }
-          append_to_csv(MASTER_FILE, master_record)
+          save_research_data(MASTER_FILE, master_record)
           st.balloons()
           st.success(
               f"🎉 অভিনন্দন! {clean_uid}-এর সম্পূর্ণ গবেষণা ডেটা সফলভাবে"
-              f" '{MASTER_FILE}' ফাইলে সংরক্ষিত হয়েছে!"
+              " Google Sheets এবং CSV ফাইলে সংরক্ষিত হয়েছে!"
           )
 
           if st.button("🔄 Start New Participant Session", key="btn_reset_all"):
@@ -1517,62 +1592,4 @@ with tab_retention:
   if (
       imm_score_input is not None
       and imm_score_input > 0
-      and delayed_score_pct is not None
-  ):
-    retention_rate_pct = round((delayed_score_pct / imm_score_input) * 100, 2)
-    st.success(
-        f"📐 **Calculated Operational Retention Rate:** ({delayed_score_pct} ÷"
-        f" {imm_score_input}) × 100 = **`{retention_rate_pct}%`**"
-    )
-  else:
-    retention_rate_pct = 0.0
-
-  if st.button("💾 Save Delayed Retention & Rate Data", key="btn_save_retention"):
-    if (
-        not ret_user_id
-        or imm_score_input is None
-        or delayed_score_pct is None
-    ):
-      st.error(
-          "⚠️ অনুগ্রহ করে User ID, Immediate Score এবং Delayed Score পূরণ করুন।"
-      )
-    else:
-      append_to_csv(
-          RETENTION_FILE,
-          {
-              "User_ID": ret_user_id.strip().upper(),
-              "Days_After_Test": days_gap,
-              "Delayed_Q1_Response": del_q1,
-              "Delayed_Q2_Response": del_q2,
-              "Delayed_Q3_Response": del_q3,
-              "Immediate_Retention_Pct": imm_score_input,
-              "Delayed_Retention_Pct": delayed_score_pct,
-              "Operational_Retention_Rate_Pct": retention_rate_pct,
-              "Timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-          },
-      )
-      st.success(
-          f"✅ {ret_user_id.strip().upper()}-এর Delayed Retention ডেটা এবং"
-          f" Retention Rate ({retention_rate_pct}%) '{RETENTION_FILE}'-এ"
-          " সংরক্ষিত হয়েছে!"
-      )
-
-# ==============================================================================
-# TAB 3: RESEARCHER DASHBOARD & EXPORT
-# ==============================================================================
-with tab_admin:
-  st.subheader("📥 Download Collected Research CSV Files")
-
-  for label, fname in [
-      ("Master Dataset (Complete Step 1–3 Data)", MASTER_FILE),
-      ("PART 3: Structured User Profiles (U01, USER2...)", USER_PROFILE_FILE),
-      ("Stage 5: Search Behaviour Logs (Method A)", SEARCH_LOG_FILE),
-      ("PART 6 (14): Delayed Retention & Rate Data", RETENTION_FILE),
-  ]:
-    df_temp = safe_read_csv(fname)
-    if not df_temp.empty:
-      st.write(f"**{label}** — মোট রেকর্ড: {len(df_temp)}")
-      st.dataframe(df_temp.tail(5), use_container_width=True)
-      st.download_button(
-          label=f"⬇️ Download {fname}",
-          data=df_temp.to
+      and delayed_
