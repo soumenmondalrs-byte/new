@@ -68,7 +68,6 @@ def save_research_data(filename, data_dict):
   """একইসাথে লোকাল CSV এবং Google Sheets-এ স্থায়ীভাবে ডেটা সেভ করে"""
   new_df = pd.DataFrame([data_dict])
 
-  # ১. লোকাল CSV ব্যাকআপ সেভ
   if os.path.exists(filename):
     old_df = safe_read_csv(filename)
     if not old_df.empty:
@@ -79,7 +78,6 @@ def save_research_data(filename, data_dict):
   else:
     new_df.to_csv(filename, index=False, encoding="utf-8-sig")
 
-  # ২. Google Sheets-এ স্থায়ীভাবে সেভ
   spreadsheet = init_gsheet_client()
   if spreadsheet is not None:
     try:
@@ -1592,4 +1590,4 @@ with tab_retention:
   if (
       imm_score_input is not None
       and imm_score_input > 0
-      and delayed_
+      and delayed_score_pct is not
